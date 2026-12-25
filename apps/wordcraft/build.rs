@@ -34,7 +34,7 @@ fn main() {
         match std::env::var("WORDCRAFT_VERSION") {
             Ok(version) if build_channel::is_nightly_version(&version) => version,
             _ => {
-                eprintln!("nightly-v1 requires an explicit WORDCRAFT_VERSION feed identity");
+                eprintln!("nightly-v1 requires WORDCRAFT_VERSION (expected X.Y.Z-nightly.YYYYMMDD.<run>.<attempt>.g<sha12>)");
                 std::process::exit(1);
             }
         }
@@ -48,16 +48,15 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon(build_channel::windows_icon_path(nightly))
-        .set("ProductName", if nightly { "WordCraft Nightly" } else { "WordCraft" })
-        .set("FileDescription", if nightly { "WordCraft Nightly word processor" } else { "WordCraft word processor" })
-        .set("CompanyName", "Learning Machines LLC")
+        .set("ProductName", if nightly { "Aha Inkwell Nightly" } else { "Aha Inkwell" })
+        .set("FileDescription", if nightly { "Aha Inkwell Nightly word processor" } else { "Aha Inkwell word processor" })
+        .set("CompanyName", "Aha Studio contributors")
         .set("LegalCopyright", "Copyright (c) the WordCraft authors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "wordcraft.exe")
-        .set("InternalName", "wordcraft");
-    if nightly {
-        // The Launcher verifies the PE ProductVersion against the exact feed identity, not FileVersion.
-        res.set("ProductVersion", &built_version);
-    }
+        .set("OriginalFilename", if nightly { "aha-inkwell-nightly.exe" } else { "aha-inkwell.exe" })
+        .set("InternalName", if nightly { "aha-inkwell-nightly" } else { "aha-inkwell" });
+    // Explicit for both channels; the launch protocol still uses the original CLI name.
+    res.set("ProductVersion", &built_version);
+    res.set("Comments", if nightly { "aha-inkwell-nightly/nightly-v1" } else { "aha-inkwell/stable" });
     if let Err(e) = res.compile() {
         if std::env::var_os("WORDCRAFT_REQUIRE_WINRES").is_some() {
             eprintln!("embedding Windows resources failed: {e}");

@@ -1,0 +1,53 @@
+{
+  "editions": [
+    {
+      "aliases": [],
+      "app_id": "com.ahaos.studio.inkwell",
+      "channel": "stable",
+      "cli": "aha-inkwell-cli",
+      "display": "Aha Inkwell",
+      "gui": "aha-inkwell",
+      "injected_arguments": [],
+      "linux_commands": [
+        "bin/aha-inkwell",
+        "bin/aha-inkwell-cli"
+      ],
+      "macos_bundle": "Aha Inkwell.app",
+      "macos_main": "Contents/MacOS/aha-inkwell",
+      "profile_environment": [],
+      "qualified": false,
+      "upgrade_code": "B3661AD1-7AC6-4442-84C7-4D89F00FC4D6",
+      "windows_executables": [
+        "aha-inkwell.exe",
+        "aha-inkwell-cli.exe"
+      ]
+    },
+    {
+      "aliases": [],
+      "app_id": "com.ahaos.studio.inkwell.nightly",
+      "channel": "nightly",
+      "cli": "aha-inkwell-nightly-cli",
+      "display": "Aha Inkwell Nightly",
+      "gui": "aha-inkwell-nightly",
+      "injected_arguments": [],
+      "linux_commands": [
+        "bin/aha-inkwell-nightly",
+        "bin/aha-inkwell-nightly-cli"
+      ],
+      "macos_bundle": "Aha Inkwell Nightly.app",
+      "macos_main": "Contents/MacOS/aha-inkwell-nightly",
+      "profile_environment": [],
+      "qualified": false,
+      "upgrade_code": "DD28B2EE-AED6-41EA-9AA3-6ED2A0A599AF",
+      "windows_executables": [
+        "aha-inkwell-nightly.exe",
+        "aha-inkwell-nightly-cli.exe"
+      ]
+    }
+  ],
+  "schema": 1,
+  "source_targets": {
+    "cli": "wordcraft-cli",
+    "gui": "wordcraft"
+  }
+}

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><title>Aha Inkwell</title><defs>
+<linearGradient id="ribbon" x1="45" y1="212" x2="213" y2="44" gradientUnits="userSpaceOnUse">
+<stop stop-color="#2563EB"/><stop offset=".32" stop-color="#5744FF"/>
+<stop offset=".48" stop-color="#8B5CF6"/><stop offset=".67" stop-color="#FF6B8B"/>
+<stop offset="1" stop-color="#FFC557"/></linearGradient>
+<radialGradient id="light" cx="52" cy="60" r="110" gradientUnits="userSpaceOnUse">
+<stop stop-color="#29C7FF" stop-opacity=".9"/><stop offset="1" stop-color="#29C7FF" stop-opacity="0"/></radialGradient>
+<linearGradient id="fold" x1="20" y1="150" x2="120" y2="240" gradientUnits="userSpaceOnUse">
+<stop stop-color="#2563EB"/><stop offset=".47" stop-color="#374DFF"/><stop offset="1" stop-color="#9B55FF"/></linearGradient>
+</defs><g fill="url(#ribbon)" fill-rule="evenodd" stroke-linejoin="round" stroke-linecap="round"><path d="M48 157L166 39Q185 20 206 41L216 51Q236 72 216 91L99 208L30 226ZM66 168L58 198L88 190ZM153 83L173 103L185 91L165 71Z"/></g></svg>

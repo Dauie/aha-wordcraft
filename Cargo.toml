@@ -179,6 +179,22 @@ lto = "thin"
 codegen-units = 16
 debug = 0
 
+[profile.web-release]
+# The browser downloads and compiles the whole program before anything shows, so it is built for size
+# and without symbol names. What draws, lays out or plays on that one thread stays fast.
+inherits = "release"
+opt-level = "z"
+strip = true
+
+[profile.web-release.package.wordcraft-layout]
+opt-level = 3
+[profile.web-release.package.wordcraft-render]
+opt-level = 3
+[profile.web-release.package.tiny-skia]
+opt-level = 3
+[profile.web-release.package.vello_cpu]
+opt-level = 3
+
 # Required by craft-pdf: the backend rejects writers that failed during unwinding.
 # The framework's patches, which Cargo does not carry over to dependents: its vendored crates from craft-libs,
 # and the egui and winit forks it builds with.

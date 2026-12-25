@@ -1,0 +1,24 @@
+[
+  {
+    "app_id": "com.ahaos.studio.inkwell",
+    "channel": "stable",
+    "cli": "aha-inkwell-cli",
+    "control_env": "AHA_INKWELL_CONTROL_",
+    "display": "Aha Inkwell",
+    "package": "aha-inkwell",
+    "profile": "com.ahaos.studio.inkwell",
+    "upgrade_code": "B3661AD1-7AC6-4442-84C7-4D89F00FC4D6",
+    "upstream": "WordCraft"
+  },
+  {
+    "app_id": "com.ahaos.studio.inkwell.nightly",
+    "channel": "nightly",
+    "cli": "aha-inkwell-nightly-cli",
+    "control_env": "AHA_INKWELL_NIGHTLY_CONTROL_",
+    "display": "Aha Inkwell Nightly",
+    "package": "aha-inkwell-nightly",
+    "profile": "com.ahaos.studio.inkwell.nightly",
+    "upgrade_code": "DD28B2EE-AED6-41EA-9AA3-6ED2A0A599AF",
+    "upstream": "WordCraft"
+  }
+]

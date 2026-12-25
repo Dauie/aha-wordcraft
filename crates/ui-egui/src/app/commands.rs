@@ -1,6 +1,4 @@
 use craft::host::PickRequest;
-#[cfg(not(target_arch = "wasm32"))]
-use craft::platform::default_app::{DefaultApp, DefaultAppError};
 use craft::quit::{CloseAnswer, CloseScope};
 
 use super::command_board::command_enabled;
@@ -852,7 +850,7 @@ impl WordApp {
         Some(Ok(match id {
             "ui.checkForUpdates" | "help.checkForUpdates" => {
                 crate::updates_ui::check(self);
-                Value::Null
+                return Some(Err(crate::updates_ui::STORE_ONLY.into()));
             }
             // The ribbon's Text Highlight Color button (#6461): with text selected it highlights
             // it; with a caret it turns highlighter mode on, and a second click (or Esc) turns it
@@ -1217,20 +1215,14 @@ impl WordApp {
             "ui.printPage" => return Some(printing::print_page(self, p)),
             "ui.print" | "ui.printSubmit" => return Some(self.print_to_system(p)),
             "ui.printCancel" => return Some(printing::cancel(self)),
-            // File › Options › General › Make WordCraft the default… changes the user's system
-            // default apps (Linux) or opens system settings (Windows), so only a click on that
-            // button does it ([`WordApp::make_default_app`]); scripts, the control channel and
-            // MCP get an error.
+            // No host registration or upstream launcher authority.
             "ui.makeDefaultApp" => {
                 return Some(Err(
-                    "making WordCraft the default app needs a click in File › Options › General; scripts and agents can't change system defaults"
+                    "This edition cannot change system defaults. Use your operating system settings."
                         .into(),
                 ));
             }
-            "ui.discord" => {
-                self.canvas.open_url = Some("https://discord.gg/artcraft".into());
-                json!({})
-            }
+            "ui.discord" => return Some(Err("This edition has no community link configured.".into())),
             "ui.caretAnimation" => {
                 // File › Options › Advanced › Animation: `value` true or false turns the caret's
                 // glide and fading blink on or off; no value reads it.
@@ -1346,38 +1338,10 @@ impl WordApp {
         printing::submit(self, p)
     }
 
-    /// File › Options › General › Make WordCraft the default…: hand over to the host's
-    /// [`Services::make_default_app`] and say in the status bar what happened. An error when the
-    /// host has no hook (web, macOS). Only the button calls this: it is deliberately not a
-    /// command, so nothing programmatic (control channel, MCP, macros) can change system defaults.
+    /// No OS registration through an inherited default-app callback.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn make_default_app(&mut self) -> Result<Value, String> {
-        let Some(hook) = self.services.make_default_app.as_ref() else {
-            return Err("WordCraft can't change the default apps here; use your system's settings".into());
-        };
-        match hook() {
-            Ok(DefaultApp::SettingsOpened) => {
-                self.status(tl!("In Default apps, choose WordCraft for the document types you want it to open."));
-                Ok(json!({"settingsOpened": true}))
-            }
-            Ok(DefaultApp::MadeDefault) => {
-                self.status(tl!("WordCraft is now the default app for Word documents."));
-                Ok(json!({"default": true}))
-            }
-            Err(e) => {
-                log::warn!("make default app: {e:?}");
-                let detail = match &e {
-                    DefaultAppError::Failed(text) | DefaultAppError::SettingsFailed(text) => text.as_str(),
-                    _ => "",
-                };
-                let msg = match e.text() {
-                    Some(text) => i18n::fmt(tl!(text.english), &[("app", "WordCraft"), ("error", detail)]),
-                    None => i18n::fmt(tl!("Couldn't make WordCraft the default: {error}"), &[("error", detail)]),
-                };
-                self.status(msg.clone());
-                Err(msg)
-            }
-        }
+        Err("This edition cannot change system defaults. Use your operating system settings.".into())
     }
 
     /// The picker request for a mail-merge recipient list.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+printf '%s\n' 'Aha Studio: legacy packaging disabled. No independent delivery path is qualified here.' >&2
+exit 2
 # Build the browser version and zip it:  $DIST/wordcraft-web-<version>.zip
 #
 # Usage: packaging/web/package.sh [--skip-build]

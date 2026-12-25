@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+printf '%s\n' 'Aha Studio: legacy packaging disabled. No independent delivery path is qualified here.' >&2
+exit 2
 # Build and package WordCraft for FreeBSD:
 #
 #   $DIST/wordcraft-<version>-freebsd-<arch>.tar.gz   a /usr/local-style tree (<arch> is x86_64, or

@@ -1,4 +1,10 @@
 # shellcheck shell=bash
+
+# This upstream path cannot produce an independently identified Aha package.
+# Refuse before sourcing helpers, inspecting the host, building or launching a version probe.
+printf '%s\n' 'Aha Studio: legacy packaging disabled. Channel-specific packaging is not qualified.' >&2
+exit 2
+
 # Shared setup for app-owned native nightly archives; stable packaging does not source this file.
 
 nightly_die() { printf 'error: %s\n' "$*" >&2; exit 2; }

@@ -13,7 +13,12 @@ use serde_json::json;
 #[cfg(target_os = "macos")]
 use wordcraft_ui_egui::{WordApp, i18n};
 
-const APP_NAME: &str = "WordCraft";
+fn app_name() -> &'static str {
+    use wordcraft_ui_egui::os_window;
+    os_window::name_for(os_window::identity())
+}
+
+// Preserve the original whole-label catalog keys and substitute the channel after translation.
 const ABOUT: &str = "About WordCraft";
 const QUIT: &str = "Quit WordCraft";
 
@@ -76,10 +81,10 @@ pub(super) fn layout(tr: &dyn Fn(&'static str) -> String) -> Layout {
 }
 
 fn layout_with(tr: &dyn Fn(&'static str) -> String, enabled_mask: u8, chords: &[Option<Chord>; 7]) -> Layout {
-    let about = Item::new(CommandRef::with_params("ui.dialog", json!({"name": "about"})), tr(ABOUT)).role(ItemRole::About);
+    let about = Item::new(CommandRef::with_params("ui.dialog", json!({"name": "about"})), tr(ABOUT).replace("WordCraft", app_name())).role(ItemRole::About);
     // Without its own Quit `mac_layout` adds one whose click only closes the root window: it must ask about every document.
-    let quit = Item::new(CommandRef::new("ui.quit"), tr(QUIT)).role(ItemRole::Quit);
-    let app_menu = Menu::new(APP_NAME, vec![about.into(), quit.into()]).role(MenuRole::App);
+    let quit = Item::new(CommandRef::new("ui.quit"), tr(QUIT).replace("WordCraft", app_name())).role(ItemRole::Quit);
+    let app_menu = Menu::new(app_name(), vec![about.into(), quit.into()]).role(MenuRole::App);
 
     let mut edit_children = Vec::with_capacity(EDIT_ITEMS.len());
     let mut bit = 0_usize;
@@ -105,9 +110,9 @@ fn layout_with(tr: &dyn Fn(&'static str) -> String, enabled_mask: u8, chords: &[
             "About {app}" => ABOUT,
             "Quit {app}" => QUIT,
             s => s,
-        })
+        }).replace("WordCraft", app_name())
     };
-    let mut layout = mac_layout(&bar, &LayoutOptions::new(APP_NAME).label(&label));
+    let mut layout = mac_layout(&bar, &LayoutOptions::new(app_name()).label(&label));
     // WordCraft's document menus live in its ribbon; keep only the application and Edit menus.
     layout.bar.menus.retain(|menu| matches!(menu.role, MenuRole::App | MenuRole::Edit));
     layout
@@ -223,7 +228,7 @@ pub(super) fn install(ctx: &egui::Context, app: &WordApp) -> Option<NativeMenu> 
     if let Some(menu) = &mut menu {
         menu.set_modal_rules(modal_rules(field));
     } else {
-        log::warn!("the WordCraft application menu could not be installed");
+        log::warn!("the {} application menu could not be installed", app_name());
     }
     menu
 }
@@ -290,7 +295,7 @@ mod tests {
         let translate = |s: &'static str| if s == "About WordCraft" { "Über WordCraft".to_owned() } else { s.to_owned() };
         let layout = layout(&translate);
         let about = layout.bar.items().into_iter().find(|item| item.role == Some(ItemRole::About)).unwrap();
-        assert_eq!(about.label, "Über WordCraft");
+        assert_eq!(about.label, format!("Über {}", app_name()));
     }
 
     /// ⌘Q and the menu's Quit run `ui.quit`, which asks about unsaved documents; craft's built-in Quit only closes the root window (#8709).

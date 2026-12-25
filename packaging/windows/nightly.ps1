@@ -45,7 +45,7 @@ function Get-NightlySourceState([string] $RepositoryRoot) {
 }
 
 function Assert-NightlyFlavor([string] $ProductName, [string] $VersionOutput, [string] $ExpectedVersion) {
-  if ($ProductName -ne 'WordCraft Nightly' -or $VersionOutput -cne "WordCraft $ExpectedVersion (nightly-v1)") {
+  if ($ProductName -cne 'Aha Inkwell Nightly' -or $VersionOutput -cne "WordCraft $ExpectedVersion (nightly-v1)") {
     throw 'the executable is not the compiled nightly-v1 flavor'
   }
 }
@@ -67,6 +67,7 @@ function Copy-NightlyNotices([string] $RepositoryRoot, [string] $FontRepository,
 }
 
 if ($FunctionsOnly) { return }
+throw 'Aha Studio: legacy packaging disabled; channel-specific integration is not qualified.'
 if (-not $env:WORDCRAFT_VERSION -or $Version -cne $env:WORDCRAFT_VERSION) { throw 'nightly-v1 requires explicit WORDCRAFT_VERSION, not the Cargo version fallback' }
 $Spec = Get-NightlyArchiveSpec $Version $Arch
 if ($SkipBuild) { throw 'nightly-v1 forbids -SkipBuild; the executable flavor must be built in this operation' }
@@ -99,10 +100,12 @@ if ([BitConverter]::ToUInt16($pe, $offset + 4) -ne 0x8664 -or [BitConverter]::To
   throw 'nightly executable must be x86_64 Windows GUI'
 }
 $VersionInfo = (Get-Item -LiteralPath $Exe).VersionInfo
+. (Join-Path $PSScriptRoot 'studio-identity.ps1')
+Assert-StudioGui $VersionInfo $Version 'nightly-v1' (Read-StudioHeader $Exe) 0x8664
 $ProductName = $VersionInfo.ProductName
 if ($VersionInfo.ProductVersion -cne $Version) { throw 'nightly PE ProductVersion differs from the feed identity' }
 # Check the embedded build flavor before invoking even the side-effect-free version query.
-if ($ProductName -ne 'WordCraft Nightly') { throw 'nightly executable is missing the embedded build flavor' }
+if ($ProductName -cne 'Aha Inkwell Nightly') { throw 'nightly executable is missing the embedded build flavor' }
 $VersionOutput = (& $Exe --version | Out-String).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'nightly --version query failed' }
 Assert-NightlyFlavor $ProductName $VersionOutput $Version

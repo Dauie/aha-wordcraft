@@ -10,22 +10,8 @@ The UI icons are SVG files in `crates/ui-egui/icons/`, one row each below. Gener
 |---|---|---|---|---|
 | `egui` dependency: `epaint_default_fonts/fonts/egui-icons.ttf` | John Slegers (emoji-icon-font) | https://github.com/storytold/egui/blob/173cc7375d35dc5fbc5b5d0994fdf787f547c5d1/crates/epaint_default_fonts/fonts/egui-icons.txt; original https://github.com/jslegers/emoji-icon-font | MIT (full copyright and permission text in NOTICE) | Small egui special-icon subset; embedded by default_fonts, retained in FontDefinitions::default() |
 | `egui` dependency: `epaint_default_fonts/fonts/emoji-icon-font.ttf` | John Slegers | https://github.com/storytold/egui/blob/173cc7375d35dc5fbc5b5d0994fdf787f547c5d1/crates/epaint_default_fonts/fonts/emoji-icon-font-mit-license.txt; original https://github.com/jslegers/emoji-icon-font | MIT (full copyright and permission text in NOTICE) | Parent monochrome icon/emoji face embedded by monochrome_emoji_fonts; separate from the egui-icons subset |
-| `assets/app-icon/wordcraft-1024.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
 | `packaging/macos/dmg/background.svg` | @XusBadia | original work for this repository, derived from the WordCraft app icon (`assets/app-icon/wordcraft.svg`, referenced via `<image>`, not copied); text is outlined Inter / JetBrains Mono glyph paths | MIT OR Apache-2.0, like the code ([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)) | WordCraft macOS DMG window background (2026-10-08); used for the Finder window of the macOS DMG, rendered to `background.tiff` by `packaging/macos/dmg/generate.py` |
 | `packaging/macos/dmg/background.tiff` | @XusBadia | Rendered from `packaging/macos/dmg/background.svg` by `packaging/macos/dmg/generate.py` | MIT OR Apache-2.0, like the code ([`LICENSE-MIT`](LICENSE-MIT), [`LICENSE-APACHE`](LICENSE-APACHE)) | 1x + 2x HiDPI TIFF for the macOS DMG window; includes the app icon (see its row) and LittleCMS's built-in sRGB profile ("No copyright, use freely") |
-| `assets/app-icon/wordcraft-macos-512.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/wordcraft.icns` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/wordcraft.ico` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/wordcraft.svg` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/16x16/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/64x64/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/32x32/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/24x24/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/128x128/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.wordcraft.svg` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/48x48/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
-| `assets/app-icon/hicolor/512x512/apps/ai.storyteller.wordcraft.png` | WordCraft contributors | original artwork drawn in SVG (`assets/app-icon/wordcraft.svg`), rendered by `packaging/icons.sh` | MIT OR Apache-2.0 | Placeholder app icon until the WordCraft mascot drawing lands |
 | `assets/app-icon/wordcraft-nightly.png` | WordCraft contributors | derived from `assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png` by `packaging/nightly-icons.py` (nightly field `#232c67`); input hashes and the recipe are in `assets/app-icon/nightly-provenance.json` | MIT OR Apache-2.0 | Nightly 256 px render; the icon the Linux Nightly tar ships |
 | `assets/app-icon/wordcraft-nightly-1024.png` | WordCraft contributors | derived from `assets/app-icon/wordcraft-1024.png` by `packaging/nightly-icons.py` | MIT OR Apache-2.0 | 1024 px master the Nightly `.icns` is generated from |
 | `assets/app-icon/wordcraft-nightly.ico` | WordCraft contributors | derived from `assets/app-icon/wordcraft.ico` by `packaging/nightly-icons.py` | MIT OR Apache-2.0 | Windows Nightly icon (16-256 px), embedded by `apps/wordcraft/build.rs` into the Nightly executable only |
@@ -60,14 +46,6 @@ The UI icons are SVG files in `crates/ui-egui/icons/`, one row each below. Gener
 | `docs/images/backstage.png` | WordCraft contributors | screenshot of WordCraft itself (sample document written for WordCraft, rendered by `ui_shot`) | MIT OR Apache-2.0 | Original; no Microsoft UI or assets |
 | `docs/images/layout.png` | WordCraft contributors | screenshot of WordCraft itself (sample document written for WordCraft, rendered by `ui_shot`) | MIT OR Apache-2.0 | Original; no Microsoft UI or assets |
 | `docs/brand/LICENSE-brand.txt` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-logo-white.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-logo-white.svg` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-logo.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-logo.svg` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-mark-black.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-mark-black.svg` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-mark.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
-| `docs/brand/artcraft-mark.svg` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Not open source; usable unmodified only |
 | `crates/ui-egui/icons/accept.svg` | WordCraft contributors | original: exported from WordCraft's own code-drawn icons (`crates/ui-egui/src/icons.rs` before the craft port), text glyphs redrawn as paths | MIT OR Apache-2.0 | UI icon |
 | `crates/ui-egui/icons/accessibility.svg` | WordCraft contributors | original: exported from WordCraft's own code-drawn icons (`crates/ui-egui/src/icons.rs` before the craft port), text glyphs redrawn as paths | MIT OR Apache-2.0 | UI icon |
 | `crates/ui-egui/icons/addNote.svg` | WordCraft contributors | original: exported from WordCraft's own code-drawn icons (`crates/ui-egui/src/icons.rs` before the craft port), text glyphs redrawn as paths | MIT OR Apache-2.0 | UI icon |
@@ -461,3 +439,106 @@ The profile picker tests use original CC0-1.0 synthetic TrueType and CFF OpenTyp
 outlines. [The test generator](apps/wordcraft/src/prefs/test_fonts.rs) builds both
 fonts in memory from the same synthetic contour. The generated fonts are used
 only in disposable test profiles.
+
+## Aha Inkwell — replacement artwork
+
+Only the files below have been replaced. Earlier descriptions of their drawing, rendering and licences apply to the upstream revisions, not to these bytes. The following channel supplement also replaces Nightly assets. Other authors, screenshots and their grants are unchanged. No trademark rights are granted.
+
+| Path | Title | Author | Source | Licence | Used for |
+|---|---|---|---|---|---|
+| `assets/app-icon/hicolor/128x128/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/16x16/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/24x24/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/32x32/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/48x48/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/512x512/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/64x64/apps/ai.storyteller.wordcraft.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.wordcraft.svg` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/wordcraft-1024.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/wordcraft-macos-512.png` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/wordcraft.icns` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/wordcraft.ico` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `assets/app-icon/wordcraft.svg` | Aha Inkwell application icon | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Application artwork |
+| `docs/brand/aha-inkwell-logo-white.png` | Aha Inkwell wordmark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-logo-white.svg` | Aha Inkwell wordmark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-logo.png` | Aha Inkwell wordmark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-logo.svg` | Aha Inkwell wordmark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-mark-black.png` | Aha Inkwell mark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-mark-black.svg` | Aha Inkwell mark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-mark.png` | Aha Inkwell mark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+| `docs/brand/aha-inkwell-mark.svg` | Aha Inkwell mark | Aha Studio contributors | Original work | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | About and documentation |
+
+### Upstream history (not the current artwork)
+
+At 500d00048df5347924bb2d1c4c3221568e957bfc the following entries applied. Directory entries still cover any untouched files.
+
+> assets/app-icon/wordcraft-1024.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/wordcraft-macos-512.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/wordcraft.icns · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/wordcraft.ico · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/wordcraft.svg · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/16x16/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/64x64/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/32x32/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/24x24/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/128x128/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/scalable/apps/ai.storyteller.wordcraft.svg · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/48x48/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> assets/app-icon/hicolor/512x512/apps/ai.storyteller.wordcraft.png · WordCraft contributors · original artwork drawn in SVG (assets/app-icon/wordcraft.svg), rendered by packaging/icons.sh · MIT OR Apache-2.0 · Placeholder app icon until the WordCraft mascot drawing lands
+>
+> docs/brand/artcraft-logo-white.png · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-logo-white.svg · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-logo.png · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-logo.svg · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-mark-black.png · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-mark-black.svg · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-mark.png · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+> docs/brand/artcraft-mark.svg · ArtCraft Team · ArtCraft brand kit (project owner) · ArtCraft trademark, docs/brand/LICENSE-brand.txt · Not open source; usable unmodified only
+>
+
+## Aha Inkwell — channel artwork and provenance
+
+The following entries supersede descriptions of the corresponding upstream art and
+its generation above. Earlier credits apply to the original revisions, not the replacement
+bytes. Historical upstream authors and rights are retained. The Aha wordmarks use outlined
+Inter. See `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE`. No trademark rights are granted.
+
+| Path | Title | Author | Source | Licence |
+|---|---|---|---|---|
+| `assets/app-icon/hicolor/128x128/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/16x16/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/24x24/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/256x256/apps/com.ahaos.studio.inkwell.nightly.png` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/256x256/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/32x32/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/48x48/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/512x512/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/64x64/apps/com.ahaos.studio.inkwell.png` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/hicolor/scalable/apps/com.ahaos.studio.inkwell.svg` | Aha Inkwell | Aha Studio contributors | Original Aha artwork | MIT OR Apache-2.0 |
+| `assets/app-icon/nightly-provenance.json` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |
+| `assets/app-icon/wordcraft-nightly-1024.png` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |
+| `assets/app-icon/wordcraft-nightly.icns` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |
+| `assets/app-icon/wordcraft-nightly.ico` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |
+| `assets/app-icon/wordcraft-nightly.png` | Aha Inkwell Nightly | Aha Studio contributors | Channel derivative of approved Aha RGBA exports | MIT OR Apache-2.0 |

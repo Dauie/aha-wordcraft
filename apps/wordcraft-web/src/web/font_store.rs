@@ -66,6 +66,7 @@ async fn forget_async(name: String) -> Result<(), String> {
 
 /// Keep `bytes` (a font file as the user gave it) under `name` (its stored file name).
 pub fn store(name: &str, bytes: &[u8]) {
+    super::font_list::add(name, bytes);
     let (name, bytes) = (name.to_string(), bytes.to_vec());
     wasm_bindgen_futures::spawn_local(async move {
         if let Err(e) = store_async(name.clone(), bytes).await {
@@ -107,8 +108,10 @@ pub fn load_all(ctx: egui::Context) {
                     log::warn!("stored font {name} is too large; skipped");
                     continue;
                 }
-                if let Err(e) = wordcraft_fonts::FontDb::global().install_font(&name, &bytes.to_vec()) {
-                    log::warn!("stored font {name} skipped: {e}");
+                let bytes = bytes.to_vec();
+                match wordcraft_fonts::FontDb::global().install_font(&name, &bytes) {
+                    Ok(_) => super::font_list::add(&name, &bytes),
+                    Err(e) => log::warn!("stored font {name} skipped: {e}"),
                 }
             }
             Ok(())

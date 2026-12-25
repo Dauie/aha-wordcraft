@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+
+# This upstream path cannot produce an independently identified Aha package.
+# Refuse before sourcing helpers, inspecting the host, building or launching a version probe.
+printf '%s\n' 'Aha Studio: legacy packaging disabled. Channel-specific packaging is not qualified.' >&2
+exit 2
+
 # Repackage a WordCraft Linux tarball as a single-file Flatpak bundle:
 #
 #   $DIST/wordcraft-<version>-linux-<arch>.flatpak

@@ -672,7 +672,7 @@ impl RunOutput {
 fn report_run_result(io: &mut Io, out: &mut RunOutput, id: &str, result: &Value, print: bool) {
     if !print {
         if let Some(warning) = result.get("warning").and_then(Value::as_str) {
-            errln!(io, "wordcraft-cli: warning: {}", escape_text(warning, false));
+            errln!(io, "{}: warning: {}", args::COMMAND, escape_text(warning, false));
         }
     } else {
         out.write(io, |o| writeln!(o, "{id}: {result}"));

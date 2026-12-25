@@ -172,26 +172,19 @@ pub struct Prefs {
     /// How far a touchpad swipe the system reports in points (Wayland, macOS) scrolls (#6146).
     #[serde(default, alias = "touchpadScrollSpeed")]
     pub touchpad_scroll_speed: ScrollSpeed,
-    /// File › Options › Agents: whether agents may use the open window, the port they connect on,
-    /// the folders they may open from and save to, and what `wordcraft-cli mcp` does while the app
-    /// is closed ([`crate::agents`]). Saved as the `integrations` section, which `wordcraft-cli mcp`
-    /// reads too. Agents can't change it.
+    /// Inert compatibility fields only. Never accept a saved agent grant or write it back.
+    #[serde(skip)]
     pub integrations: Integrations,
 }
 
-/// File › Options › Agents: the framework's agent settings, saved flat in the `integrations` section
-/// (`allowAgentControl`, `controlPort`, `readRoot`, `writeRoot`, `whenAppClosed`), and the person's
-/// own consent (`connectAgents`), as PhotoCraft saves them. `wordcraft-cli mcp` reads the same keys
-/// (`wordcraft_mcp::live`).
+/// Compatibility types, not control authority.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Integrations {
     #[serde(flatten)]
     pub agents: craft::automation::agents::AgentSettings,
-    /// Without the suite's `AI-MCP` flag, agents may use the open window: the agent link serves on
-    /// loopback with a token and publishes where, so plain `wordcraft-cli mcp` finds it. Off by
-    /// default; File › Options › Agents turns it on. With the flag the ArtCraft Launcher's switch
-    /// decides instead.
+    /// Ignored in this edition.
+    #[serde(skip)]
     pub connect_agents: bool,
 }
 
@@ -225,7 +218,7 @@ impl Default for Prefs {
             pane_places: Default::default(),
             pane_order: Vec::new(),
             nav_collapsed: Default::default(),
-            show_discord: true,
+            show_discord: false,
             author: None,
             language: i18n::AUTO.into(),
             editing: wordcraft_engine::Prefs::default(),

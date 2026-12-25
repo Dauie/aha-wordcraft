@@ -39,3 +39,6 @@ fn main() {
 fn main() {
     eprintln!("wordcraft-web only runs in the browser: build it with `trunk build --release` in apps/wordcraft-web");
 }
+
+#[cfg(target_arch = "wasm32")]
+mod aha_handoff;
