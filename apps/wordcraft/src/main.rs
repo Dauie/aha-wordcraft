@@ -30,7 +30,6 @@ mod process_identity;
 mod profile_root;
 mod region;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use craft::dialogs::service::{FilePanels, FileService};
