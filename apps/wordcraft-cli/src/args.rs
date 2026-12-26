@@ -13,9 +13,11 @@ const EXIT_STATUS: &str = "Exit status:\n  0  success\n  1  the command failed (
 /// The top-level `--help` ends with the environment and the exit status.
 const TOP_NOTES: &str = "A password-protected Word file is opened with --password PASS, --password-file PATH or the WORDCRAFT_PASSWORD environment variable; a password given on the command line is readable by every other process, so the other two are better. A file opened with a password is written with it again, as the app does. Exports that cannot carry a password (pdf, html, txt) stay plain.\n\nPaper: documents created here, and HTML, Markdown and text files (which give no page size), use the system region's paper (A4, or Letter in the US and other Letter regions), read from LC_ALL / LC_PAPER / LANG or the platform. Set WORDCRAFT_REGION=en-US (or another tag) for the same output on every machine.\n\nEnvironment:\n  WORDCRAFT_PASSWORD  the password of a protected Word file, when neither --password nor --password-file is given\n  WORDCRAFT_REGION    the paper and region to use instead of the system's (a tag such as en-US)\n\nExit status:\n  0  success\n  1  the command failed (for `convert --strict` and `render --strict`, a refusal; for `validate`, a verdict other than PASS)\n  2  usage error\n\nA process ended by a signal exits 128 + the signal number (130 for Ctrl-C), as in the shell.";
 
-/// WordCraft from the command line: convert, inspect, render, run commands, validate, serve MCP
+/// This build's command, from build.rs: never from the file name or the environment at run time.
+pub(crate) const COMMAND: &str = env!("AHA_CLI_COMMAND");
+
 #[derive(Parser, Debug)]
-#[command(name = "wordcraft-cli", version, propagate_version = true, arg_required_else_help = true, after_help = TOP_NOTES)]
+#[command(name = COMMAND, about = concat!(env!("AHA_CLI_DISPLAY"), " from the command line: convert, inspect, render, run commands, validate"), version = env!("AHA_CLI_VERSION"), propagate_version = true, arg_required_else_help = true, after_help = TOP_NOTES)]
 pub(crate) struct Cli {
     #[command(subcommand)]
     pub(crate) command: Command,
@@ -77,7 +79,7 @@ pub(crate) enum Command {
     /// them only inside the write root, links followed; the same folder may be both. With the suite's AI-MCP flag, AI
     /// agents on in ArtCraft Launcher send calls to the window instead, with or without roots. `--connect` is deprecated
     /// and ignored.
-    #[command(after_help = EXIT_STATUS)]
+    #[command(hide = true, after_help = EXIT_STATUS)]
     Mcp(McpArgs),
     /// Run a Zotero command on a document (Zotero must be running)
     ///
@@ -370,7 +372,7 @@ pub fn command() -> clap::Command {
 
 /// Parse the arguments (without the program name). Help and the version come back as the `Err` clap uses for them.
 pub(crate) fn parse(args: &[OsString]) -> Result<Cli, clap::Error> {
-    let matches = Cli::command().try_get_matches_from(std::iter::once(OsString::from("wordcraft-cli")).chain(args.iter().cloned()))?;
+    let matches = Cli::command().try_get_matches_from(std::iter::once(OsString::from(COMMAND)).chain(args.iter().cloned()))?;
     let mut cli = Cli::from_arg_matches(&matches)?;
     if let Some((_, sub)) = matches.subcommand() {
         password_precedence(&mut cli.command, sub)?;

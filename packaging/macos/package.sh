@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+
+# This upstream path cannot produce an independently identified Aha package.
+# Refuse before sourcing helpers, inspecting the host, building or launching a version probe.
+printf '%s\n' 'Aha Studio: legacy packaging disabled. Channel-specific packaging is not qualified.' >&2
+exit 2
+
 # Build, sign and (optionally) notarize the macOS release artifacts:
 #
 #   $DIST/wordcraft-<version>-macos-<arch>.dmg          WordCraft.app on a drag-to-Applications DMG

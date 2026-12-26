@@ -13,11 +13,11 @@ use std::path::PathBuf;
 
 use craft_nightly::AppProfileSpec;
 
-pub const APP_ID: &str = "wordcraft";
-pub const DISPLAY_NAME: &str = "WordCraft";
-pub const STABLE_PACKAGE_ID: &str = "ai.storyteller.wordcraft";
-pub const NIGHTLY_PACKAGE_ID: &str = "ai.storyteller.wordcraft.nightly";
-pub const STABLE_DIR_NAMES: &[&str] = &["wordcraft", "WordCraft", "craft-fonts", "Craft Fonts"];
+pub const APP_ID: &str = "com.ahaos.studio.inkwell";
+pub const DISPLAY_NAME: &str = "Aha Inkwell";
+pub const STABLE_PACKAGE_ID: &str = "com.ahaos.studio.inkwell";
+pub const NIGHTLY_PACKAGE_ID: &str = "com.ahaos.studio.inkwell.nightly";
+pub const STABLE_DIR_NAMES: &[&str] = &["wordcraft", "WordCraft", "craft-fonts", "Craft Fonts", "ai.storyteller.wordcraft", "ai.storyteller.wordcraft.nightly"];
 pub const FORBIDDEN_ENV_VARS: &[&str] = &["WORDCRAFT_PROFILE_DIR"];
 pub const FOLDER_ONLY_ENTRIES: &[&str] = &["recovery", "logs", "fonts", "Templates", "FontStore"];
 

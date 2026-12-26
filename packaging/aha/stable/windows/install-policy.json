@@ -1,0 +1,291 @@
+{
+  "extensions": [
+    "UI",
+    "Util"
+  ],
+  "icon": "assets/app-icon/wordcraft.ico",
+  "id": "aha-inkwell",
+  "localization": [],
+  "mode": "dualScope",
+  "name": "Aha Inkwell",
+  "payloads": [
+    "aha-inkwell-cli.exe",
+    "aha-inkwell.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\aha-inkwell.exe",
+      "",
+      "[#WordcraftExe]"
+    ],
+    [
+      "-1",
+      "Software\\RegisteredApplications",
+      "Aha Inkwell",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities"
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities",
+      "ApplicationName",
+      "Aha Inkwell"
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities",
+      "ApplicationDescription",
+      "Write and design documents; open and save Word files."
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities",
+      "ApplicationIcon",
+      "\"[#WordcraftExe]\",0"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe",
+      "FriendlyAppName",
+      "Aha Inkwell"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.Document\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.docx\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.Document",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".docx",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".docx",
+      "com.ahaos.studio.inkwell.Document"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.DocumentMacroEnabled\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.docm\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.DocumentMacroEnabled",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".docm",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".docm",
+      "com.ahaos.studio.inkwell.DocumentMacroEnabled"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.Template\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dotx\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.Template",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".dotx",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".dotx",
+      "com.ahaos.studio.inkwell.Template"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.TemplateMacroEnabled\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dotm\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.TemplateMacroEnabled",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".dotm",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".dotm",
+      "com.ahaos.studio.inkwell.TemplateMacroEnabled"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.LegacyDocument\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.doc\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.LegacyDocument",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".doc",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".doc",
+      "com.ahaos.studio.inkwell.LegacyDocument"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.LegacyTemplate\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dot\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.LegacyTemplate",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".dot",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".dot",
+      "com.ahaos.studio.inkwell.LegacyTemplate"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.RichText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.rtf\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.RichText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".rtf",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".rtf",
+      "com.ahaos.studio.inkwell.RichText"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.OpenDocumentText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.odt\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.OpenDocumentText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".odt",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell\\Capabilities\\FileAssociations",
+      ".odt",
+      "com.ahaos.studio.inkwell.OpenDocumentText"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.Markdown\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.md\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.Markdown",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".md",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.PlainText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.txt\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.PlainText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell.exe\\SupportedTypes",
+      ".txt",
+      ""
+    ]
+  ],
+  "sources": [
+    "aha-inkwell.wxs"
+  ],
+  "upgradeCode": "B3661AD1-7AC6-4442-84C7-4D89F00FC4D6"
+}

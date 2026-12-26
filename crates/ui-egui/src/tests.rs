@@ -4,7 +4,7 @@ use egui_kittest::kittest::Queryable;
 use craft::automation::control::{ControlRequest, Reply};
 use craft::host::{PickId, PickKind, PickRequest, Picked, ScriptedFiles};
 use craft::platform::clock::monotonic_ms;
-use craft::platform::default_app::{DefaultApp, DefaultAppError};
+use craft::platform::default_app::DefaultApp;
 use craft::platform::open::{DroppedFile, FileIntake};
 use craft::ui::shell::ScreenMode;
 use std::sync::Arc;
@@ -2236,12 +2236,12 @@ fn title_and_account_buttons_work() {
         (Role::Button, "Undo History"),
         (Role::Button, "Customize Quick Access Toolbar"),
         (Role::Button, "Document1 \u{2014} Not saved"),
-        (Role::Button, "Discord"),
-        (Role::Button, "WordCraft User"),
+        (Role::Button, "Aha Inkwell User"),
     ] {
         assert!(h.query_by_role_and_label(role, label).is_some(), "title bar missing {role:?} {label:?}");
     }
     assert!(h.query_by_label("Search commands and help").is_some(), "title bar missing Search commands and help");
+    assert!(h.query_by_label("Discord").is_none(), "this edition shows no community button");
 
     h.get_by_role_and_label(Role::Button, "Document1 \u{2014} Not saved").click();
     h.step();
@@ -2285,7 +2285,7 @@ fn title_and_account_buttons_work() {
     assert!(h.state().dialog_host.open_dialogs().is_empty());
     assert_eq!(h.state().title_stem(), long_name.trim());
 
-    h.get_by_role_and_label(Role::Button, "WordCraft User").click();
+    h.get_by_role_and_label(Role::Button, "Aha Inkwell User").click();
     h.run_steps(2);
     assert!(h.state().ui.backstage);
     assert_eq!(h.state().ui.backstage_page, "options");
@@ -2395,10 +2395,10 @@ fn the_paste_button_is_named_without_a_mac_key() {
     assert!(h.query_by_role_and_label(Role::Button, "Paste (⌘V)").is_none(), "no Mac key in its name");
 }
 
-/// Make WordCraft the default… (#295) goes through the host's hook and reports the outcome in
-/// the status bar; without a hook (web, macOS) it's an error and nothing runs.
+/// This edition never changes the system's default apps: with or without a host's hook (#295) it is an error that
+/// says so, and the hook never runs.
 #[test]
-fn make_default_app_needs_the_hosts_hook_and_reports_the_outcome() {
+fn make_default_app_is_refused_and_never_runs_the_hosts_hook() {
     let mut a = app();
     assert!(a.make_default_app().is_err(), "no hook: an error");
 
@@ -2408,18 +2408,9 @@ fn make_default_app_needs_the_hosts_hook_and_reports_the_outcome() {
         seen.set(seen.get() + 1);
         Ok(DefaultApp::MadeDefault)
     }));
-    assert_eq!(a.make_default_app().unwrap()["default"], true);
-    assert_eq!(calls.get(), 1);
-    assert!(status_text(&a).is_some_and(|m| m.contains("now the default")), "{:?}", status_text(&a));
-
-    a.services.make_default_app = Some(Box::new(|| Ok(DefaultApp::SettingsOpened)));
-    assert_eq!(a.make_default_app().unwrap()["settingsOpened"], true);
-    assert!(status_text(&a).is_some_and(|m| m.contains("Default apps")), "{:?}", status_text(&a));
-
-    a.services.make_default_app = Some(Box::new(|| Err(DefaultAppError::Failed("xdg-mime isn't installed".into()))));
     let e = a.make_default_app().unwrap_err();
-    assert!(e.contains("xdg-mime isn't installed"), "{e}");
-    assert!(status_text(&a).is_some_and(|m| m.contains("xdg-mime isn't installed")), "the status bar says why");
+    assert!(e.contains("cannot change system defaults"), "{e}");
+    assert_eq!(calls.get(), 0, "the hook never ran");
     assert!(!a.session.dirty, "the document is untouched");
 }
 
@@ -2435,16 +2426,16 @@ fn programmatic_calls_cannot_change_the_default_apps() {
         Ok(DefaultApp::MadeDefault)
     }));
     let e = a.run("ui.makeDefaultApp", json!({})).unwrap_err();
-    assert!(e.contains("click"), "{e}");
+    assert!(e.contains("cannot change system defaults"), "{e}");
     assert_eq!(calls.get(), 0, "the hook never ran");
 }
 
 /// File › Options shows Make WordCraft the default… only when the host can do it (#295), and
-/// the button runs the host's hook.
+/// the button still changes nothing in this edition.
 #[test]
 fn the_default_app_button_shows_only_with_the_hosts_hook() {
     use egui_kittest::kittest::Queryable;
-    const LABEL: &str = "Make WordCraft the default for Word documents…";
+    const LABEL: &str = "Make Aha Inkwell the default for Word documents…";
     for hook in [false, true] {
         let calls = std::rc::Rc::new(std::cell::Cell::new(0));
         let mut a = app();
@@ -2459,14 +2450,14 @@ fn the_default_app_button_shows_only_with_the_hosts_hook() {
         let mut h = crate::test_harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_eframe(|_| a);
         h.run_steps(4);
         assert!(
-            h.query_by_role_and_label(egui::accesskit::Role::CheckBox, "Show the community button in the title bar").is_some(),
+            h.query_by_role_and_label(egui::accesskit::Role::CheckBox, "Show the mini toolbar when text is selected").is_some(),
             "hook {hook}: the Options page rendered"
         );
         assert_eq!(h.query_all_by_label_contains(LABEL).count(), hook as usize, "hook {hook}: one caption on the button");
         if hook {
             h.get_by_role_and_label(egui::accesskit::Role::Button, LABEL).click();
             h.run_steps(2);
-            assert_eq!(calls.get(), 1, "the button ran the hook");
+            assert_eq!(calls.get(), 0, "this edition refuses: the hook never ran");
         }
     }
 }

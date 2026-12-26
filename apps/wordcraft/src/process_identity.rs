@@ -1,5 +1,4 @@
-//! Set the immutable nightly Windows identity before any native window or COM service.
-//! Stable deliberately leaves its implicit shortcut/path identity unchanged.
+//! Set and read back the Aha process identity before the first native window.
 
 use std::sync::OnceLock;
 
@@ -9,19 +8,19 @@ pub enum IdentityError {
     Configuration(String),
 }
 
-pub fn initialize(nightly: bool, app_id: &str) -> Result<(), IdentityError> {
-    configure(nightly && cfg!(windows), app_id, |id| {
+pub fn initialize(app_id: &str) -> Result<(), IdentityError> {
+    configure(cfg!(windows), app_id, |id| {
         static RESULT: OnceLock<Result<(), String>> = OnceLock::new();
         RESULT
             .get_or_init(|| {
                 #[cfg(windows)]
                 {
                     winsafe::SetCurrentProcessExplicitAppUserModelID(id)
-                        .map_err(|error| format!("cannot set the nightly Windows identity: {error}"))?;
+                        .map_err(|error| format!("cannot set the Windows identity: {error}"))?;
                     let actual = winsafe::GetCurrentProcessExplicitAppUserModelID()
-                        .map_err(|error| format!("cannot read back the nightly Windows identity: {error}"))?;
+                        .map_err(|error| format!("cannot read back the Windows identity: {error}"))?;
                     if actual != id {
-                        return Err("the native Windows identity did not match the selected nightly channel".into());
+                        return Err("the native Windows identity did not match the selected Aha channel".into());
                     }
                     Ok(())
                 }
@@ -36,16 +35,16 @@ pub fn initialize(nightly: bool, app_id: &str) -> Result<(), IdentityError> {
     .map_err(IdentityError::Configuration)
 }
 
-fn configure(explicit_nightly: bool, app_id: &str, set: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
-    if explicit_nightly { set(app_id) } else { Ok(()) }
+fn configure(explicit_windows: bool, app_id: &str, set: impl FnOnce(&str) -> Result<(), String>) -> Result<(), String> {
+    if explicit_windows { set(app_id) } else { Ok(()) }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn stable_does_not_call_the_explicit_identity_api() {
-        configure(false, "nightly-id", |_| panic!("stable identity must remain implicit")).unwrap();
+    fn non_windows_does_not_call_the_explicit_identity_api() {
+        configure(false, "nightly-id", |_| panic!("non-Windows has no Windows identity API")).unwrap();
     }
 
     #[test]

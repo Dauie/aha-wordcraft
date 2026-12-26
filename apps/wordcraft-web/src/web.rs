@@ -22,12 +22,17 @@ use wordcraft_engine::Session;
 use wordcraft_ui_egui::prefs::Prefs;
 use wordcraft_ui_egui::{Services, WordApp};
 
+mod font_list;
 mod font_store;
 mod local_font_status;
 const CANVAS_ID: &str = "wordcraft_canvas";
 const LOADING_ID: &str = "wordcraft_loading";
 
 pub fn start() {
+    if !crate::aha_handoff::accepts_page() {
+        crate::aha_handoff::started(false);
+        return;
+    }
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
     wasm_bindgen_futures::spawn_local(async {
         let Some(document) = web_sys::window().and_then(|w| w.document()) else {
@@ -61,6 +66,7 @@ pub fn start() {
                         log::info!("wordcraft-web: wgpu backend {:?}", rs.adapter.get_info().backend);
                     }
                     let ctx = cc.egui_ctx.clone();
+                    font_list::start();
                     // Fonts the user added on an earlier visit (#582); the app notices them arrive.
                     font_store::load_all(ctx.clone());
 
@@ -87,7 +93,7 @@ pub fn start() {
                     }
                     let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
                     let spec = InstallSpec::new(craft::host::target::ShellInfo::current(), Arc::new(NoWindows))
-                        .app_id("wordcraft")
+                        .app_id(env!("AHA_STUDIO_ID"))
                         .system(SystemReader::start(waker(&ctx)))
                         .clipboard(Clipboard::new(event_clipboard));
                     if let Err(e) = embed::install(&ctx, spec, &wordcraft_ui_egui::ui_fonts(lang)) {
@@ -105,7 +111,7 @@ pub fn start() {
                         if app_bridge.is_some() { Arc::new(crate::host::HostedFiles::new(browser.clone())) } else { browser.clone() };
 
                     let host = Arc::new(
-                        Host::builder(wordcraft_ui_egui::APP)
+                        Host::builder(craft::host::AppInfo { id: env!("AHA_STUDIO_ID"), ..wordcraft_ui_egui::APP })
                             .i18n(wordcraft_ui_egui::i18n::catalogs())
                             .files(files)
                             .settings(Arc::new(settings.clone()))
@@ -157,6 +163,7 @@ pub fn start() {
                 }),
             )
             .await;
+        crate::aha_handoff::started(result.is_ok());
         // Ready only once the runner is up: starting can still fail after the app is made.
         if let Some(bridge) = &bridge {
             match &result {
@@ -167,7 +174,7 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>WordCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                Err(_) => el.set_text_content(Some("Aha Inkwell could not start. Check browser graphics support and reload.")),
             }
         }
     });
@@ -245,6 +252,7 @@ impl eframe::App for WebShell {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         // No `embed::before_ui`: it fits and routes a native window, and the page's canvas is neither.
         self.app.ui(ui);
+        crate::aha_handoff::after_editor(ui);
     }
 }
 
@@ -451,7 +459,10 @@ fn load_system_fonts(ctx: egui::Context, messages: Rc<RefCell<Vec<String>>>, pre
                 .unwrap_or_else(|| format!("local-font-{i}"));
             let name = format!("{ps_name}.ttf");
             match wordcraft_fonts::FontDb::global().install_font(&name, &bytes) {
-                Ok(_) => loaded += 1,
+                Ok(_) => {
+                    font_list::add(&name, &bytes);
+                    loaded += 1;
+                }
                 Err(wordcraft_fonts::UserFontError::AlreadyAvailable(_)) => {}
                 Err(e) => {
                     left_out += 1;
@@ -499,7 +510,7 @@ fn local_storage() -> Option<web_sys::Storage> {
 }
 
 /// The `localStorage` key of the Normal template (#4237): the `Normal.dotx` bytes, base64.
-const NORMAL_KEY: &str = "wordcraft.normal";
+const NORMAL_KEY: &str = concat!(env!("AHA_STUDIO_ID"), "/normal");
 
 /// The Normal template in `localStorage` under [`NORMAL_KEY`], apart from the preferences so a
 /// damaged or oversized template never costs them. `localStorage` writes a value whole.

@@ -43,9 +43,7 @@ fn launcher_profile_flag(args: &[OsString]) -> bool {
 /// Returns the process exit code: 0 on success, 1 when a command failed, 2 for a usage error. Help and the version go
 /// to `out`, exit 0.
 ///
-/// This is the entry point for a host that runs the CLI in its own process. It leaves the process's shared state to the
-/// host: the language-pack store is not set up (see [`run_program`]), and `mcp` is refused, since an MCP server confines
-/// the whole process to its roots for good. Run it as `wordcraft-cli mcp` in a process of its own.
+/// Hosted and standalone commands both refuse inherited MCP authority.
 pub fn run<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write) -> i32
 where
     I: IntoIterator<Item = T>,
@@ -54,8 +52,7 @@ where
     execute(args, out, err, false)
 }
 
-/// The `wordcraft-cli` program, as [`run`] for the binary: this process is the CLI's own, so it sets up the CLI's
-/// language-pack store and may serve `mcp`, which confines the whole process to its roots.
+/// The standalone CLI has no shared suite font store and no launcher access.
 pub fn run_program<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write) -> i32
 where
     I: IntoIterator<Item = T>,
@@ -64,12 +61,36 @@ where
     execute(args, out, err, true)
 }
 
-fn execute<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write, program: bool) -> i32
+/// Commands for agents and other programs, which this edition leaves out: refused before parsing, so
+/// that `help mcp` or `mcp --help` cannot describe them either.
+fn remote_command(args: &[OsString]) -> bool {
+    let named = |arg: Option<&OsString>| arg.is_some_and(|a| a == "app" || a == "mcp" || a == "serve");
+    named(args.first()) || (args.first().is_some_and(|a| a == "help") && named(args.get(1)))
+}
+
+fn execute<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write, _program: bool) -> i32
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString>,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    if studio_inherited() || args.iter().take_while(|a| a.as_os_str() != std::ffi::OsStr::new("--")).any(|a| studio_reserved(a)) {
+        let _ = writeln!(err, "Launcher, control and profile options are not supported in this edition.");
+        return 2;
+    }
+    // Exact standalone probes only. Keep the existing stdout and closed-pipe contract.
+    if matches!(args.as_slice(), [arg] if arg == "--version" || arg == "-V") {
+        let written = writeln!(out, "{} {}", env!("AHA_CLI_COMMAND"), env!("AHA_CLI_VERSION")).and_then(|()| out.flush());
+        return match written {
+            Ok(()) => 0,
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => 0,
+            Err(_) => 1,
+        };
+    }
+    if remote_command(&args) {
+        let _ = writeln!(err, "Remote and agent commands are unavailable in this Aha edition.");
+        return 2;
+    }
     if launcher_profile_flag(&args) {
         let _ = writeln!(err, "error: --launch-profile and --profile-root are the desktop app's Nightly bootstrap, not a CLI option");
         return 2;
@@ -91,22 +112,11 @@ where
             return e.exit_code();
         }
     };
-    if !program && matches!(cli.command, args::Command::Mcp(_)) {
-        let _ = writeln!(
-            err,
-            "error: mcp runs only as wordcraft-cli's own process (`wordcraft-cli mcp`): it confines the whole process to its roots, which a host's other work must not share"
-        );
+    if matches!(&cli.command, args::Command::Mcp(_)) {
+        let _ = writeln!(err, "Remote and agent commands are unavailable in this Aha edition.");
         return 2;
     }
     let mut io = Io { out, err };
-    if program {
-        // Language packs installed in the suite's font store are used; `proof.installPack` installs
-        // only while the person has turned downloading on in the app.
-        wordcraft_engine::packs::use_font_store(false);
-        if let Some(source) = wordcraft_engine::packs::index_override() {
-            errln!(io, "Language packs come from a test source: {source}");
-        }
-    }
     match commands::dispatch(cli.command, &mut io) {
         Ok(code) => i32::from(code),
         // A reader that stopped early (a closed pipe) ends the program quietly, as ripgrep does.
@@ -125,4 +135,26 @@ where
             1
         }
     }
+}
+
+fn studio_reserved(arg: &std::ffi::OsStr) -> bool {
+    let text = arg.to_string_lossy();
+    let key = text.split('=').next().unwrap_or_default();
+    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--connect" | "--bridge" | "--when-closed")
+        || key.starts_with("--control-") || key.starts_with("--automation-")
+}
+
+#[test]
+fn studio_rejects_implicit_control_and_launcher_options() {
+    for flag in ["--control=9111", "--connect", "--launch-profile", "--profile-root=x", "--control-token-file=x", "--automation-read-root"] {
+        assert!(studio_reserved(std::ffi::OsStr::new(flag)));
+    }
+    assert!(!studio_reserved(std::ffi::OsStr::new("--version")));
+}
+
+fn studio_inherited() -> bool {
+    ["WORDCRAFT", "AHA_INKWELL", "AHA_INKWELL_NIGHTLY"].iter().any(|prefix| {
+        ["CONTROL_PORT", "CONTROL_TOKEN", "CONTROL_TOKEN_FILE", "PROFILE_DIR", "PROFILE_ROOT", "CONFIG_DIR",
+         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| std::env::var_os(format!("{prefix}_{suffix}")).is_some())
+    })
 }

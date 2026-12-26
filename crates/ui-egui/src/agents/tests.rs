@@ -47,7 +47,8 @@ impl Drop for Folder {
 /// folder is in `dir`, with `switch` as the launcher's switch.
 fn linked(dir: &Folder, switch: AgentSwitch) -> WordApp {
     let link = AgentLink::new(Some(dir.settings()), "WordCraft test");
-    let agents = Agents::new(link, switch).with_default_folder(Some(dir.agent_folder()));
+    let mut agents = Agents::new(link, switch).with_default_folder(Some(dir.agent_folder()));
+    agents.opened_by_test = true;
     let mut app = WordApp::new(wordcraft_engine::Session::new(wordcraft_doc::Document::new()), Services::default()).with_agents(agents);
     app.fonts_frames = 2;
     app
@@ -69,6 +70,22 @@ fn port(app: &WordApp) -> Option<u16> {
 fn set_switch(app: &mut WordApp, switch: AgentSwitch) {
     if let Some(agents) = app.agents.as_mut() {
         agents.switch = switch;
+    }
+}
+
+/// This edition lets no agent in: with the launcher's switch on and the person's consent given,
+/// nothing listens and no connection file is published.
+#[test]
+fn this_edition_never_opens_the_link() {
+    let dir = Folder::new("edition");
+    let ctx = crate::test_harness::context();
+    for flag in [true, false] {
+        let mut app = linked(&dir, AgentSwitch::fixed(flag, true));
+        app.agents.as_mut().unwrap().opened_by_test = false;
+        app.ui.integrations.connect_agents = true;
+        app.sync_agents(&ctx);
+        assert!(port(&app).is_none() && app.control.is_none() && app.agent_roots().is_none());
+        assert!(!dir.settings().join(CONNECTION_FILE).exists());
     }
 }
 

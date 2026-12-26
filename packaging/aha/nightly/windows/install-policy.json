@@ -1,0 +1,291 @@
+{
+  "extensions": [
+    "UI",
+    "Util"
+  ],
+  "icon": "assets/app-icon/wordcraft-nightly.ico",
+  "id": "aha-inkwell-nightly",
+  "localization": [],
+  "mode": "dualScope",
+  "name": "Aha Inkwell Nightly",
+  "payloads": [
+    "aha-inkwell-nightly-cli.exe",
+    "aha-inkwell-nightly.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\aha-inkwell-nightly.exe",
+      "",
+      "[#WordcraftExe]"
+    ],
+    [
+      "-1",
+      "Software\\RegisteredApplications",
+      "Aha Inkwell Nightly",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities"
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities",
+      "ApplicationName",
+      "Aha Inkwell Nightly"
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities",
+      "ApplicationDescription",
+      "Write and design documents; open and save Word files."
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities",
+      "ApplicationIcon",
+      "\"[#WordcraftExe]\",0"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe",
+      "FriendlyAppName",
+      "Aha Inkwell Nightly"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.Document\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.docx\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.Document",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".docx",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".docx",
+      "com.ahaos.studio.inkwell.nightly.Document"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.DocumentMacroEnabled\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.docm\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.DocumentMacroEnabled",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".docm",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".docm",
+      "com.ahaos.studio.inkwell.nightly.DocumentMacroEnabled"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.Template\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dotx\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.Template",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".dotx",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".dotx",
+      "com.ahaos.studio.inkwell.nightly.Template"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.TemplateMacroEnabled\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dotm\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.TemplateMacroEnabled",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".dotm",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".dotm",
+      "com.ahaos.studio.inkwell.nightly.TemplateMacroEnabled"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.LegacyDocument\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.doc\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.LegacyDocument",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".doc",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".doc",
+      "com.ahaos.studio.inkwell.nightly.LegacyDocument"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.LegacyTemplate\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.dot\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.LegacyTemplate",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".dot",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".dot",
+      "com.ahaos.studio.inkwell.nightly.LegacyTemplate"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.RichText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.rtf\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.RichText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".rtf",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".rtf",
+      "com.ahaos.studio.inkwell.nightly.RichText"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.OpenDocumentText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.odt\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.OpenDocumentText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".odt",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\com.ahaos.studio.inkwell.nightly\\Capabilities\\FileAssociations",
+      ".odt",
+      "com.ahaos.studio.inkwell.nightly.OpenDocumentText"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.Markdown\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.md\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.Markdown",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".md",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\com.ahaos.studio.inkwell.nightly.PlainText\\shell\\open\\command",
+      "",
+      "\"[#WordcraftExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.txt\\OpenWithProgids",
+      "com.ahaos.studio.inkwell.nightly.PlainText",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\aha-inkwell-nightly.exe\\SupportedTypes",
+      ".txt",
+      ""
+    ]
+  ],
+  "sources": [
+    "aha-inkwell-nightly.wxs"
+  ],
+  "upgradeCode": "DD28B2EE-AED6-41EA-9AA3-6ED2A0A599AF"
+}

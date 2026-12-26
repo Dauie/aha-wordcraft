@@ -1,72 +1,1295 @@
 {
-  "title": "WordCraft nightly deep-background icons",
-  "author": "@skylartaylor",
-  "license": "MIT OR Apache-2.0",
-  "source_commit": null,
-  "inputs": [
+  "assets": {
+    "hicolor/128x128/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "e014db2909b471e9a833f27df0517e17defff628be7a58fcecfeed157afdf309",
+      "bbox": [
+        15,
+        15,
+        113,
+        113
+      ],
+      "bytes": 3304,
+      "dimensions": [
+        128,
+        128
+      ],
+      "rgba_sha256": "eed06b830748109d91d27d48288215321cd629efd4f4f8653dc75f71470dbaae",
+      "sha256": "61485bc9aa78cbb0d5877e3c2eaa82a7d9898b7144d1a72994c9499f138b0cb9"
+    },
+    "hicolor/128x128/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "e014db2909b471e9a833f27df0517e17defff628be7a58fcecfeed157afdf309",
+      "bbox": [
+        15,
+        15,
+        113,
+        113
+      ],
+      "bytes": 3304,
+      "dimensions": [
+        128,
+        128
+      ],
+      "rgba_sha256": "eed06b830748109d91d27d48288215321cd629efd4f4f8653dc75f71470dbaae",
+      "sha256": "61485bc9aa78cbb0d5877e3c2eaa82a7d9898b7144d1a72994c9499f138b0cb9"
+    },
+    "hicolor/16x16/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "e7a3bfa49f31e74d2b4adfa0670dc9bd87cec7630ca77db535037bfcc8d5ca72",
+      "bbox": [
+        1,
+        1,
+        15,
+        15
+      ],
+      "bytes": 458,
+      "dimensions": [
+        16,
+        16
+      ],
+      "rgba_sha256": "9efef44eeb7ed5dc492059a1c61ae2cce899dcc2a21d72dba08778058a1997c7",
+      "sha256": "4fb78ae5ba4113d989a974e7dbd5fdeb0f8a9fb8df271df01c055602aa3baf46"
+    },
+    "hicolor/16x16/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "e7a3bfa49f31e74d2b4adfa0670dc9bd87cec7630ca77db535037bfcc8d5ca72",
+      "bbox": [
+        1,
+        1,
+        15,
+        15
+      ],
+      "bytes": 458,
+      "dimensions": [
+        16,
+        16
+      ],
+      "rgba_sha256": "9efef44eeb7ed5dc492059a1c61ae2cce899dcc2a21d72dba08778058a1997c7",
+      "sha256": "4fb78ae5ba4113d989a974e7dbd5fdeb0f8a9fb8df271df01c055602aa3baf46"
+    },
+    "hicolor/24x24/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "fe2e448e613dbfac3c17386c75940e0bd86f40ab8fa3ff63f013711ca8e725a5",
+      "bbox": [
+        2,
+        2,
+        22,
+        22
+      ],
+      "bytes": 684,
+      "dimensions": [
+        24,
+        24
+      ],
+      "rgba_sha256": "cdf2430e0ca2de5a59bc50d7eb8762627bd446aa210cf978a798f7d18d576292",
+      "sha256": "f27e312859246c9baf84f0f9cd052c8aa199071eacbbd77ee85b2832d5fc6c92"
+    },
+    "hicolor/24x24/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "fe2e448e613dbfac3c17386c75940e0bd86f40ab8fa3ff63f013711ca8e725a5",
+      "bbox": [
+        2,
+        2,
+        22,
+        22
+      ],
+      "bytes": 684,
+      "dimensions": [
+        24,
+        24
+      ],
+      "rgba_sha256": "cdf2430e0ca2de5a59bc50d7eb8762627bd446aa210cf978a798f7d18d576292",
+      "sha256": "f27e312859246c9baf84f0f9cd052c8aa199071eacbbd77ee85b2832d5fc6c92"
+    },
+    "hicolor/256x256/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+      "bbox": [
+        30,
+        30,
+        226,
+        226
+      ],
+      "bytes": 6559,
+      "dimensions": [
+        256,
+        256
+      ],
+      "rgba_sha256": "6a005777396c023b8e0c51b2f04747e9d1068eb9aa31f602a70712d2b0dc13cd",
+      "sha256": "e6b9ebb5e9c628cdc446feb1865d83412cb52e31796c9c610f5b7f6cb30b10d3"
+    },
+    "hicolor/256x256/apps/com.ahaos.studio.inkwell.nightly.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+      "bbox": [
+        30,
+        30,
+        226,
+        226
+      ],
+      "bytes": 6491,
+      "dimensions": [
+        256,
+        256
+      ],
+      "rgba_sha256": "9b5623fb030e48f27b903d98f89f853f893d33bcb761a01f005d1e2f8bbc8ff4",
+      "sha256": "82cf670d422699e9561369e274259b8889676218ad4a738bc6ed05267d7bf45f"
+    },
+    "hicolor/256x256/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+      "bbox": [
+        30,
+        30,
+        226,
+        226
+      ],
+      "bytes": 6559,
+      "dimensions": [
+        256,
+        256
+      ],
+      "rgba_sha256": "6a005777396c023b8e0c51b2f04747e9d1068eb9aa31f602a70712d2b0dc13cd",
+      "sha256": "e6b9ebb5e9c628cdc446feb1865d83412cb52e31796c9c610f5b7f6cb30b10d3"
+    },
+    "hicolor/32x32/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "3eab60a50576b30a80aac4920848e8adfaecda61b45bb53b1cd9f991fcc33c43",
+      "bbox": [
+        3,
+        3,
+        29,
+        29
+      ],
+      "bytes": 916,
+      "dimensions": [
+        32,
+        32
+      ],
+      "rgba_sha256": "88d60d4ce0a7d803bca75a87797a71feec36fac02082b5956b4959259e33fdcf",
+      "sha256": "b548ec9236f4d2f3ab50be5465bc033afb95ea5f593044dc38ef5c143f3cf949"
+    },
+    "hicolor/32x32/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "3eab60a50576b30a80aac4920848e8adfaecda61b45bb53b1cd9f991fcc33c43",
+      "bbox": [
+        3,
+        3,
+        29,
+        29
+      ],
+      "bytes": 916,
+      "dimensions": [
+        32,
+        32
+      ],
+      "rgba_sha256": "88d60d4ce0a7d803bca75a87797a71feec36fac02082b5956b4959259e33fdcf",
+      "sha256": "b548ec9236f4d2f3ab50be5465bc033afb95ea5f593044dc38ef5c143f3cf949"
+    },
+    "hicolor/48x48/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "926b5468ba8779cce105e199a655ba3aab50c277623b28ac371fcae530daa020",
+      "bbox": [
+        5,
+        5,
+        43,
+        43
+      ],
+      "bytes": 1370,
+      "dimensions": [
+        48,
+        48
+      ],
+      "rgba_sha256": "14df66b3f2d782ed6ad2a793c7028c8ab6c26a4c22c3d8c1caab4cd648c8ee6e",
+      "sha256": "1f82c4c4749addbf8376da8a4fd5606b6aa8da4f8099fd308501b2e6876774b5"
+    },
+    "hicolor/48x48/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "926b5468ba8779cce105e199a655ba3aab50c277623b28ac371fcae530daa020",
+      "bbox": [
+        5,
+        5,
+        43,
+        43
+      ],
+      "bytes": 1370,
+      "dimensions": [
+        48,
+        48
+      ],
+      "rgba_sha256": "14df66b3f2d782ed6ad2a793c7028c8ab6c26a4c22c3d8c1caab4cd648c8ee6e",
+      "sha256": "1f82c4c4749addbf8376da8a4fd5606b6aa8da4f8099fd308501b2e6876774b5"
+    },
+    "hicolor/512x512/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "4c27160a290c9ba0267e5bb41eaf77cd1dc78d4fe37856194b67f0e7bfe06bcc",
+      "bbox": [
+        60,
+        59,
+        452,
+        452
+      ],
+      "bytes": 14877,
+      "dimensions": [
+        512,
+        512
+      ],
+      "rgba_sha256": "d14a157d08465ff888ce59b134f4ed740440ea0af32f0b6e937fc07f67128b0a",
+      "sha256": "7a5125f194ab06d114c882196ccf73186436c47e2778508deaceae6c8a30168d"
+    },
+    "hicolor/512x512/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "4c27160a290c9ba0267e5bb41eaf77cd1dc78d4fe37856194b67f0e7bfe06bcc",
+      "bbox": [
+        60,
+        59,
+        452,
+        452
+      ],
+      "bytes": 14877,
+      "dimensions": [
+        512,
+        512
+      ],
+      "rgba_sha256": "d14a157d08465ff888ce59b134f4ed740440ea0af32f0b6e937fc07f67128b0a",
+      "sha256": "7a5125f194ab06d114c882196ccf73186436c47e2778508deaceae6c8a30168d"
+    },
+    "hicolor/64x64/apps/ai.storyteller.wordcraft.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b3d64d8f148df58b5d9d9e263e252e8c7ff9d165b35ea88277164a4eb4515d65",
+      "bbox": [
+        7,
+        7,
+        57,
+        57
+      ],
+      "bytes": 1813,
+      "dimensions": [
+        64,
+        64
+      ],
+      "rgba_sha256": "0e30215ce719f22b1f4f56eb713a20056d8d217ce1a020a012088d48071fc357",
+      "sha256": "010e4ba7c4f5a8de2e61872f997baa56ec501b24480779b92e427a8d614171ef"
+    },
+    "hicolor/64x64/apps/com.ahaos.studio.inkwell.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b3d64d8f148df58b5d9d9e263e252e8c7ff9d165b35ea88277164a4eb4515d65",
+      "bbox": [
+        7,
+        7,
+        57,
+        57
+      ],
+      "bytes": 1813,
+      "dimensions": [
+        64,
+        64
+      ],
+      "rgba_sha256": "0e30215ce719f22b1f4f56eb713a20056d8d217ce1a020a012088d48071fc357",
+      "sha256": "010e4ba7c4f5a8de2e61872f997baa56ec501b24480779b92e427a8d614171ef"
+    },
+    "hicolor/scalable/apps/ai.storyteller.wordcraft.svg": {
+      "bytes": 1081,
+      "sha256": "75e08fe0a9af5a8b5aa731ca7654e2612801736aedc06cdd68ef03cf624d58a2"
+    },
+    "hicolor/scalable/apps/com.ahaos.studio.inkwell.svg": {
+      "bytes": 1081,
+      "sha256": "75e08fe0a9af5a8b5aa731ca7654e2612801736aedc06cdd68ef03cf624d58a2"
+    },
+    "wordcraft-1024.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "d0973b5245a962d92c6b7632390f2ba7ee2cd2f80801d426768bc628259c1e73",
+      "bbox": [
+        120,
+        119,
+        904,
+        904
+      ],
+      "bytes": 48111,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "rgba_sha256": "cb0e37a1ea11f941e0d67ea1f3b0834dd81948faa3d54baf8a5e3f9316d72582",
+      "sha256": "2b7598eca7f553b55d75df2bd2f589e1a1d505ea3bde1c95a5670d5e0ba5dd5d"
+    },
+    "wordcraft-macos-512.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "7a149a82e23db1c9a9aa02e95eca8204a236c734f115fbacb9eb7a12d4771748",
+      "bbox": [
+        96,
+        96,
+        416,
+        416
+      ],
+      "bytes": 29526,
+      "dimensions": [
+        512,
+        512
+      ],
+      "rgba_sha256": "638db44bce37c49fd6a0e14e382298446cdc9d160942b80c6bcc3bc4221b20e8",
+      "sha256": "4bf4c4197f93065033206628358316c326312320a9a3eab5c9eccc6852b04840"
+    },
+    "wordcraft-nightly-1024.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "3e62b93f37229945f274595ec74d7ccea6b4ddac64019d05c4a6764c445eef0b",
+      "bbox": [
+        194,
+        194,
+        830,
+        830
+      ],
+      "bytes": 85553,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "rgba_sha256": "fbfc0b6550ddb44a7516e62af98dc6e9629178525df89f9d6de16f5819d8c6c6",
+      "sha256": "51268d1ea7a845881073fb6d2a040371793cfa73b50f8d3c83d12ec0ff7bf24c"
+    },
+    "wordcraft-nightly.icns": {
+      "bytes": 177611,
+      "frames": [
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9e4722395c78d403459649adeac5729b4f355765413fafda1d1997063230b3f5",
+          "bbox": [
+            1,
+            1,
+            16,
+            15
+          ],
+          "bytes": 526,
+          "dimensions": [
+            16,
+            16
+          ],
+          "rgba_sha256": "86bc0704ab4e6b5463b7605e2b82b17875fd95d77b49737bd115f20619e3a346",
+          "sha256": "9a0839c8c7cb539c665589c34dc9c5568f2954ad134411eae9feb5ed7c84a1f7"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "c34c49e7321861f1b124011da31613995c6cf8cb488387b9cb6927a102b49aa6",
+          "bbox": [
+            4,
+            4,
+            28,
+            28
+          ],
+          "bytes": 1062,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "b85f105623354eca2f218692aace933b61a7ec9feccceed5d5472995b295dab2",
+          "sha256": "9c1bd9e14092606cc1e76eddb6d78de6f3903fe14659d31cd9b4da253904ae81"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "d8847ddac6ceb35b3afcebaf997ae7464813df06a380aec43dcd1f81bae45dee",
+          "bbox": [
+            10,
+            10,
+            54,
+            54
+          ],
+          "bytes": 2369,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "19f32cfcf51e2fce3ecdc6b2bc896b2f8b78b875fd389c2b971289f1b423af7e",
+          "sha256": "6665181a3542c59ba641290e98963d1dbbaaab3bb13926c880788dca351752c6"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "381cc1380c8262a226745c9ea2bda8168b1bec783adc6966335909c0b70c9116",
+          "bbox": [
+            22,
+            22,
+            106,
+            106
+          ],
+          "bytes": 5524,
+          "dimensions": [
+            128,
+            128
+          ],
+          "rgba_sha256": "a281b8deb30fbbaf4a0925d7b563a9e191f2fb92427f4336c7e3a3fb7164bcaa",
+          "sha256": "8ca8bcf64120494979f0e2acecb5f25e596271c74667f7a1981f2284ac23fda7"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9ee5f30add668dde5bec513590cddd2ac10e3beb4013068936ebdf1cd6725d01",
+          "bbox": [
+            47,
+            46,
+            210,
+            209
+          ],
+          "bytes": 11504,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "70a772e771f6928144504578444e78e4cbe76c0513309e94bc94d7d076df0482",
+          "sha256": "dc0001dfe2bdb1c50759d4cbbdb7c6f64a3786c60cca145802663442ef9464fe"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "7a149a82e23db1c9a9aa02e95eca8204a236c734f115fbacb9eb7a12d4771748",
+          "bbox": [
+            96,
+            96,
+            416,
+            416
+          ],
+          "bytes": 28021,
+          "dimensions": [
+            512,
+            512
+          ],
+          "rgba_sha256": "b27d1774e5a9a569ef91ed24849ee7c80cdcfbc434ceddb848805efaa1b4eebd",
+          "sha256": "4b75a452e9fa7f68a761fe1b41fd40e0e8f7e4cd979b5ce099f691d5766d482c"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "3e62b93f37229945f274595ec74d7ccea6b4ddac64019d05c4a6764c445eef0b",
+          "bbox": [
+            194,
+            194,
+            830,
+            830
+          ],
+          "bytes": 85553,
+          "dimensions": [
+            1024,
+            1024
+          ],
+          "rgba_sha256": "fbfc0b6550ddb44a7516e62af98dc6e9629178525df89f9d6de16f5819d8c6c6",
+          "sha256": "51268d1ea7a845881073fb6d2a040371793cfa73b50f8d3c83d12ec0ff7bf24c"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "c34c49e7321861f1b124011da31613995c6cf8cb488387b9cb6927a102b49aa6",
+          "bbox": [
+            4,
+            4,
+            28,
+            28
+          ],
+          "bytes": 1062,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "b85f105623354eca2f218692aace933b61a7ec9feccceed5d5472995b295dab2",
+          "sha256": "9c1bd9e14092606cc1e76eddb6d78de6f3903fe14659d31cd9b4da253904ae81"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "d8847ddac6ceb35b3afcebaf997ae7464813df06a380aec43dcd1f81bae45dee",
+          "bbox": [
+            10,
+            10,
+            54,
+            54
+          ],
+          "bytes": 2369,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "19f32cfcf51e2fce3ecdc6b2bc896b2f8b78b875fd389c2b971289f1b423af7e",
+          "sha256": "6665181a3542c59ba641290e98963d1dbbaaab3bb13926c880788dca351752c6"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9ee5f30add668dde5bec513590cddd2ac10e3beb4013068936ebdf1cd6725d01",
+          "bbox": [
+            47,
+            46,
+            210,
+            209
+          ],
+          "bytes": 11504,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "70a772e771f6928144504578444e78e4cbe76c0513309e94bc94d7d076df0482",
+          "sha256": "dc0001dfe2bdb1c50759d4cbbdb7c6f64a3786c60cca145802663442ef9464fe"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "7a149a82e23db1c9a9aa02e95eca8204a236c734f115fbacb9eb7a12d4771748",
+          "bbox": [
+            96,
+            96,
+            416,
+            416
+          ],
+          "bytes": 28021,
+          "dimensions": [
+            512,
+            512
+          ],
+          "rgba_sha256": "b27d1774e5a9a569ef91ed24849ee7c80cdcfbc434ceddb848805efaa1b4eebd",
+          "sha256": "4b75a452e9fa7f68a761fe1b41fd40e0e8f7e4cd979b5ce099f691d5766d482c"
+        }
+      ],
+      "sha256": "2c0f4b32d62a1d5fcf1004df9bd0fa6ad7c7932c944353ac17555076f8db57ba"
+    },
+    "wordcraft-nightly.ico": {
+      "bytes": 17932,
+      "frames": [
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "e7a3bfa49f31e74d2b4adfa0670dc9bd87cec7630ca77db535037bfcc8d5ca72",
+          "bbox": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "bytes": 461,
+          "dimensions": [
+            16,
+            16
+          ],
+          "rgba_sha256": "5dd9f7765281cd6800ed57fa19e59cf3494fe1b99ca7e3cb3e75243defe7432d",
+          "sha256": "7c6f821bb33ab52cc2290fa36b6b798f8771141e0a06da7c67d4b714fc44d63a"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9a21a430f386a1ad9083e66a167dceeeb2984dd793db0c42da30d83b9d467a37",
+          "bbox": [
+            0,
+            0,
+            20,
+            20
+          ],
+          "bytes": 809,
+          "dimensions": [
+            20,
+            20
+          ],
+          "rgba_sha256": "67b59fd3b24f9ca8ea48bbc3118e7a32b4416ada49f0de3a4f2e2306eab84ea2",
+          "sha256": "8f185e5613d3c74d32e9e44777aee468def2ab734849266e71dfa10f583121c4"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "fe2e448e613dbfac3c17386c75940e0bd86f40ab8fa3ff63f013711ca8e725a5",
+          "bbox": [
+            2,
+            2,
+            22,
+            22
+          ],
+          "bytes": 676,
+          "dimensions": [
+            24,
+            24
+          ],
+          "rgba_sha256": "3041ca98b9f73a5c1f9554757a57d86f4c5d689dd772e354a89f39806f098ac4",
+          "sha256": "64e73564ba8ae70027d9e881e15d3ad4aa569dbe155a7b31855a260f432630f6"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "3eab60a50576b30a80aac4920848e8adfaecda61b45bb53b1cd9f991fcc33c43",
+          "bbox": [
+            3,
+            3,
+            29,
+            29
+          ],
+          "bytes": 927,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "fdca59f7ce295316d12047616ecc66df31da11eff04167ef731f2d8dbdd2e9af",
+          "sha256": "fe63019433118e25677d3ab4f1829b0d5b2b664d1958d9881ed268e7d13c7f33"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "492ee532df871d30f66e20f2ae9f34fca6344265aa5266ce26c0862894469a96",
+          "bbox": [
+            2,
+            2,
+            38,
+            38
+          ],
+          "bytes": 1724,
+          "dimensions": [
+            40,
+            40
+          ],
+          "rgba_sha256": "e2d26c20c852abc1cc0334e5ebed42b638cd9556e945ab143914551a4ade1cfb",
+          "sha256": "e809676e3fbbff09efd561b3838c3f7a83e28bf39d09ccda375193dc584e6fb4"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "926b5468ba8779cce105e199a655ba3aab50c277623b28ac371fcae530daa020",
+          "bbox": [
+            5,
+            5,
+            43,
+            43
+          ],
+          "bytes": 1341,
+          "dimensions": [
+            48,
+            48
+          ],
+          "rgba_sha256": "eddd623d0855e2e36e3f85ef9cb375b1c354bb1a5645cc60da9a2ec208f8c120",
+          "sha256": "50927903570ee41e78d55f41f7b568bc834044d8d6434ba159a34e9b2e586eae"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "b3d64d8f148df58b5d9d9e263e252e8c7ff9d165b35ea88277164a4eb4515d65",
+          "bbox": [
+            7,
+            7,
+            57,
+            57
+          ],
+          "bytes": 1856,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "8385dc6fca4ca2db1f4879ceef21dfc8decca7491addc638242fbda28febd27d",
+          "sha256": "34967dd3e3c6f2371cf0442d64184ed96634375bbffd3f4599d55ef82c9588bb"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "e014db2909b471e9a833f27df0517e17defff628be7a58fcecfeed157afdf309",
+          "bbox": [
+            15,
+            15,
+            113,
+            113
+          ],
+          "bytes": 3497,
+          "dimensions": [
+            128,
+            128
+          ],
+          "rgba_sha256": "e8662722ed54c4b1c62f5ed78174e1978d7022504396288d1d1b1804c586b1af",
+          "sha256": "a7472d18c83f63374f2eab712eeb3b7253793c5ebc4bc6b1ec0bc4c72f6008d1"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+          "bbox": [
+            30,
+            30,
+            226,
+            226
+          ],
+          "bytes": 6491,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "9b5623fb030e48f27b903d98f89f853f893d33bcb761a01f005d1e2f8bbc8ff4",
+          "sha256": "82cf670d422699e9561369e274259b8889676218ad4a738bc6ed05267d7bf45f"
+        }
+      ],
+      "sha256": "c6b82fe381b4b0d166097b0d677ca7f4b7144afcf992ee1ac51a686514c0b24c"
+    },
+    "wordcraft-nightly.png": {
+      "alpha": [
+        0,
+        255
+      ],
+      "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+      "bbox": [
+        30,
+        30,
+        226,
+        226
+      ],
+      "bytes": 6491,
+      "dimensions": [
+        256,
+        256
+      ],
+      "rgba_sha256": "9b5623fb030e48f27b903d98f89f853f893d33bcb761a01f005d1e2f8bbc8ff4",
+      "sha256": "82cf670d422699e9561369e274259b8889676218ad4a738bc6ed05267d7bf45f"
+    },
+    "wordcraft.icns": {
+      "bytes": 184510,
+      "frames": [
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9e4722395c78d403459649adeac5729b4f355765413fafda1d1997063230b3f5",
+          "bbox": [
+            1,
+            1,
+            16,
+            15
+          ],
+          "bytes": 520,
+          "dimensions": [
+            16,
+            16
+          ],
+          "rgba_sha256": "1e41c8b56ffef981a2f6cfe143ee443b146405a93f30b0ab16ecdd2b6a1a06d7",
+          "sha256": "e1bd0c02649e830f40d932cab8d2a41f3abac48848a80f6957b865da792bc1b5"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "c34c49e7321861f1b124011da31613995c6cf8cb488387b9cb6927a102b49aa6",
+          "bbox": [
+            4,
+            4,
+            28,
+            28
+          ],
+          "bytes": 1057,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "3c3f0860593f29d3962bfa06a5f8fa1563b81b68c3c02ca92b43a21c11c05d32",
+          "sha256": "d934bda47b65806cede67e457952e7c041e2c1856ede6e365f0834e2fb52c198"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "d8847ddac6ceb35b3afcebaf997ae7464813df06a380aec43dcd1f81bae45dee",
+          "bbox": [
+            10,
+            10,
+            54,
+            54
+          ],
+          "bytes": 2397,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "70d9f01e006df8643a1773b6ce2133d3a6918255069d1e49df71ebac5e0716f9",
+          "sha256": "f47d4e375bd64b5d6a809f1034a8a4f2fe9d7f08a7a6d11ce3aae33f6e98667a"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "381cc1380c8262a226745c9ea2bda8168b1bec783adc6966335909c0b70c9116",
+          "bbox": [
+            22,
+            22,
+            106,
+            106
+          ],
+          "bytes": 5394,
+          "dimensions": [
+            128,
+            128
+          ],
+          "rgba_sha256": "16d41f0b086f287d5824ccedc1a030e12ada6c0c660021d1c5766169823b9355",
+          "sha256": "316afbed63c55769e73f52325abfbd3bb532f302f7b8739ed13361b694dd5749"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9ee5f30add668dde5bec513590cddd2ac10e3beb4013068936ebdf1cd6725d01",
+          "bbox": [
+            47,
+            46,
+            210,
+            209
+          ],
+          "bytes": 11961,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "76d440dbdd5f8fdecae8f14a4ece464d6dbc5995c55edc76ab6509bee91eb845",
+          "sha256": "2b3f9e0ed0e6a4399d869605b4243d78cbb4997d0a41210d61dadc2a70e799f0"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "7a149a82e23db1c9a9aa02e95eca8204a236c734f115fbacb9eb7a12d4771748",
+          "bbox": [
+            96,
+            96,
+            416,
+            416
+          ],
+          "bytes": 29526,
+          "dimensions": [
+            512,
+            512
+          ],
+          "rgba_sha256": "638db44bce37c49fd6a0e14e382298446cdc9d160942b80c6bcc3bc4221b20e8",
+          "sha256": "4bf4c4197f93065033206628358316c326312320a9a3eab5c9eccc6852b04840"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "3e62b93f37229945f274595ec74d7ccea6b4ddac64019d05c4a6764c445eef0b",
+          "bbox": [
+            194,
+            194,
+            830,
+            830
+          ],
+          "bytes": 88618,
+          "dimensions": [
+            1024,
+            1024
+          ],
+          "rgba_sha256": "475f1f573a89b0860e532cd8202cfec00c2abdef0a0ecac380af5cfc0dff2de9",
+          "sha256": "d1d1f1be5411b4fe4aae5eb0c077f1010eafbc9581cdf5af1bdf8e3ebfb7c608"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "c34c49e7321861f1b124011da31613995c6cf8cb488387b9cb6927a102b49aa6",
+          "bbox": [
+            4,
+            4,
+            28,
+            28
+          ],
+          "bytes": 1057,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "3c3f0860593f29d3962bfa06a5f8fa1563b81b68c3c02ca92b43a21c11c05d32",
+          "sha256": "d934bda47b65806cede67e457952e7c041e2c1856ede6e365f0834e2fb52c198"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "d8847ddac6ceb35b3afcebaf997ae7464813df06a380aec43dcd1f81bae45dee",
+          "bbox": [
+            10,
+            10,
+            54,
+            54
+          ],
+          "bytes": 2397,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "70d9f01e006df8643a1773b6ce2133d3a6918255069d1e49df71ebac5e0716f9",
+          "sha256": "f47d4e375bd64b5d6a809f1034a8a4f2fe9d7f08a7a6d11ce3aae33f6e98667a"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9ee5f30add668dde5bec513590cddd2ac10e3beb4013068936ebdf1cd6725d01",
+          "bbox": [
+            47,
+            46,
+            210,
+            209
+          ],
+          "bytes": 11961,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "76d440dbdd5f8fdecae8f14a4ece464d6dbc5995c55edc76ab6509bee91eb845",
+          "sha256": "2b3f9e0ed0e6a4399d869605b4243d78cbb4997d0a41210d61dadc2a70e799f0"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "7a149a82e23db1c9a9aa02e95eca8204a236c734f115fbacb9eb7a12d4771748",
+          "bbox": [
+            96,
+            96,
+            416,
+            416
+          ],
+          "bytes": 29526,
+          "dimensions": [
+            512,
+            512
+          ],
+          "rgba_sha256": "638db44bce37c49fd6a0e14e382298446cdc9d160942b80c6bcc3bc4221b20e8",
+          "sha256": "4bf4c4197f93065033206628358316c326312320a9a3eab5c9eccc6852b04840"
+        }
+      ],
+      "sha256": "cc26c2cb365e65ebbb610cc588ebebcb2e2dbd800663ba521fdf6a7517398009"
+    },
+    "wordcraft.ico": {
+      "bytes": 17797,
+      "frames": [
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "e7a3bfa49f31e74d2b4adfa0670dc9bd87cec7630ca77db535037bfcc8d5ca72",
+          "bbox": [
+            1,
+            1,
+            15,
+            15
+          ],
+          "bytes": 458,
+          "dimensions": [
+            16,
+            16
+          ],
+          "rgba_sha256": "9efef44eeb7ed5dc492059a1c61ae2cce899dcc2a21d72dba08778058a1997c7",
+          "sha256": "4fb78ae5ba4113d989a974e7dbd5fdeb0f8a9fb8df271df01c055602aa3baf46"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "9a21a430f386a1ad9083e66a167dceeeb2984dd793db0c42da30d83b9d467a37",
+          "bbox": [
+            0,
+            0,
+            20,
+            20
+          ],
+          "bytes": 802,
+          "dimensions": [
+            20,
+            20
+          ],
+          "rgba_sha256": "c5dc7a9b7798b0dc09498a99c52d292e7fd109070b9dd511011c3863a046e7a9",
+          "sha256": "b00908b72e5ec25e89da9e284d4ce075b705d1426c52ab0f1ed28077f89ce6d4"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "fe2e448e613dbfac3c17386c75940e0bd86f40ab8fa3ff63f013711ca8e725a5",
+          "bbox": [
+            2,
+            2,
+            22,
+            22
+          ],
+          "bytes": 684,
+          "dimensions": [
+            24,
+            24
+          ],
+          "rgba_sha256": "cdf2430e0ca2de5a59bc50d7eb8762627bd446aa210cf978a798f7d18d576292",
+          "sha256": "f27e312859246c9baf84f0f9cd052c8aa199071eacbbd77ee85b2832d5fc6c92"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "3eab60a50576b30a80aac4920848e8adfaecda61b45bb53b1cd9f991fcc33c43",
+          "bbox": [
+            3,
+            3,
+            29,
+            29
+          ],
+          "bytes": 916,
+          "dimensions": [
+            32,
+            32
+          ],
+          "rgba_sha256": "88d60d4ce0a7d803bca75a87797a71feec36fac02082b5956b4959259e33fdcf",
+          "sha256": "b548ec9236f4d2f3ab50be5465bc033afb95ea5f593044dc38ef5c143f3cf949"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "492ee532df871d30f66e20f2ae9f34fca6344265aa5266ce26c0862894469a96",
+          "bbox": [
+            2,
+            2,
+            38,
+            38
+          ],
+          "bytes": 1741,
+          "dimensions": [
+            40,
+            40
+          ],
+          "rgba_sha256": "df5861cb2bfd8aeb7bd68ff15017cf22cc2dad8771ced83246504d1dd6d7a85e",
+          "sha256": "db23023194cf829c9f514c0ba391fcfd35cf5f851803bc2ad45bbb4950d02e8f"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "926b5468ba8779cce105e199a655ba3aab50c277623b28ac371fcae530daa020",
+          "bbox": [
+            5,
+            5,
+            43,
+            43
+          ],
+          "bytes": 1370,
+          "dimensions": [
+            48,
+            48
+          ],
+          "rgba_sha256": "14df66b3f2d782ed6ad2a793c7028c8ab6c26a4c22c3d8c1caab4cd648c8ee6e",
+          "sha256": "1f82c4c4749addbf8376da8a4fd5606b6aa8da4f8099fd308501b2e6876774b5"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "b3d64d8f148df58b5d9d9e263e252e8c7ff9d165b35ea88277164a4eb4515d65",
+          "bbox": [
+            7,
+            7,
+            57,
+            57
+          ],
+          "bytes": 1813,
+          "dimensions": [
+            64,
+            64
+          ],
+          "rgba_sha256": "0e30215ce719f22b1f4f56eb713a20056d8d217ce1a020a012088d48071fc357",
+          "sha256": "010e4ba7c4f5a8de2e61872f997baa56ec501b24480779b92e427a8d614171ef"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "e014db2909b471e9a833f27df0517e17defff628be7a58fcecfeed157afdf309",
+          "bbox": [
+            15,
+            15,
+            113,
+            113
+          ],
+          "bytes": 3304,
+          "dimensions": [
+            128,
+            128
+          ],
+          "rgba_sha256": "eed06b830748109d91d27d48288215321cd629efd4f4f8653dc75f71470dbaae",
+          "sha256": "61485bc9aa78cbb0d5877e3c2eaa82a7d9898b7144d1a72994c9499f138b0cb9"
+        },
+        {
+          "alpha": [
+            0,
+            255
+          ],
+          "alpha_sha256": "b003ebdbd585174f53b0a284bc6aaa566b1d6f044f81a69be9cbf2dd5ae5209f",
+          "bbox": [
+            30,
+            30,
+            226,
+            226
+          ],
+          "bytes": 6559,
+          "dimensions": [
+            256,
+            256
+          ],
+          "rgba_sha256": "6a005777396c023b8e0c51b2f04747e9d1068eb9aa31f602a70712d2b0dc13cd",
+          "sha256": "e6b9ebb5e9c628cdc446feb1865d83412cb52e31796c9c610f5b7f6cb30b10d3"
+        }
+      ],
+      "sha256": "b09f460b993266e20895a553955cf62fc86744623477255609978d05e80e31bf"
+    },
+    "wordcraft.svg": {
+      "bytes": 1081,
+      "sha256": "75e08fe0a9af5a8b5aa731ca7654e2612801736aedc06cdd68ef03cf624d58a2"
+    }
+  },
+  "author": "Aha Studio contributors",
+  "channels": [
     {
-      "path": "assets/app-icon/hicolor/256x256/apps/ai.storyteller.wordcraft.png",
-      "sha256": "7c1791408282d01e8c5d0cb1f4080971eaa412c60518694a1cec1e60b23c7406",
-      "purpose": "Windows/Linux native256 master"
+      "app_id": "com.ahaos.studio.inkwell",
+      "channel": "stable",
+      "cli": "aha-inkwell-cli",
+      "control_env": "AHA_INKWELL_CONTROL_",
+      "display": "Aha Inkwell",
+      "package": "aha-inkwell",
+      "profile": "com.ahaos.studio.inkwell",
+      "upgrade_code": "B3661AD1-7AC6-4442-84C7-4D89F00FC4D6",
+      "upstream": "WordCraft"
     },
     {
-      "path": "assets/app-icon/wordcraft.ico",
-      "sha256": "53a23dcf66260f44d87d4d143d633395f3e967f391eda47e6e9cc3a52f820225",
-      "purpose": "nine full-bleed frames, 16-256 px"
-    },
-    {
-      "path": "assets/app-icon/wordcraft.icns",
-      "sha256": "02ac9dcb7ee06858416c7ef70ca2b359cad38dbef4a0b526bb1f28953d90170f",
-      "purpose": "padded macOS frames, 32-1024 px"
-    },
-    {
-      "path": "assets/app-icon/wordcraft-macos-512.png",
-      "sha256": "5a8a4476c1fb67123f803a8ab7a7a0dbd9912675ae54d695c17e74454913ceae",
-      "purpose": "padded macOS master (box-filtered down to the 16/32/64 px slots, never upscaled)"
+      "app_id": "com.ahaos.studio.inkwell.nightly",
+      "channel": "nightly",
+      "cli": "aha-inkwell-nightly-cli",
+      "control_env": "AHA_INKWELL_NIGHTLY_CONTROL_",
+      "display": "Aha Inkwell Nightly",
+      "package": "aha-inkwell-nightly",
+      "profile": "com.ahaos.studio.inkwell.nightly",
+      "upgrade_code": "DD28B2EE-AED6-41EA-9AA3-6ED2A0A599AF",
+      "upstream": "WordCraft"
     }
   ],
-  "method": {
-    "kind": "derived from the project-owned stable renders by a committed, reproducible script",
-    "original_palette": {
-      "ink": "#0b0b0c",
-      "paper": "#efe9dc",
-      "background": "#3b5bdb"
-    },
-    "nightly_background": "#232c67",
-    "transform": "Decompose every pixel in the stable three-colour palette (ink, paper, background) and rebuild it with the Nightly background, keeping the ink and paper weights, alpha and padding. Clamped and renormalised where an antialiased pixel falls outside the triangle. No crescent, letter or badge.",
-    "generator": "packaging/nightly-icons.py",
-    "generator_sha256": "7a31bc6d3a00d991cf4fd6b1f2ce06b3bdc9201525d207ba84a935a877ee8e4a",
-    "reproduce": "python3 packaging/nightly-icons.py --check"
+  "generator": {
+    "path": "packaging/aha_icons.py",
+    "pillow": "12.1.1",
+    "sha256": "60d605d42dc2b63cc0bb6b79561f5a96bee1ae6e829e3a9b656b4f54d782d1ed"
   },
-  "outputs": {
-    "assets/app-icon/wordcraft-nightly.png": "43a002255f6db703599de99224cd47274905b8742d92f91d0f7c41c8cb5656e2",
-    "assets/app-icon/wordcraft-nightly.ico": "f4bb314bb6c8c131c7250e441407be5e22e645579881f0a80fe7bd963adda54a",
-    "assets/app-icon/wordcraft-nightly-1024.png": "36e21d31b852ac222c787ee27af45667882353eb9b1c3bfb62a9038c17843b25",
-    "assets/app-icon/wordcraft-nightly.icns": "0b359aa7f07fda079298a97215da207486ca092bbe9c6b277a5de3d3fbc4f9ef"
-  },
-  "ico_frame_sizes": [
-    16,
-    20,
-    24,
-    32,
-    40,
-    48,
-    64,
-    128,
-    256
-  ],
-  "icns_png_slots": {
-    "icp4": 16,
-    "icp5": 32,
-    "icp6": 64,
-    "ic07": 128,
-    "ic08": 256,
-    "ic13": 256,
-    "ic09": 512,
-    "ic14": 512,
-    "ic10": 1024,
-    "ic11": 32,
-    "ic12": 64
-  },
-  "validation": "Every output is re-derived from the committed inputs by the committed script (--check) and compared by SHA-256; the frames' pixel dimensions and the containers' members are checked while deriving; the foreground and padding were compared visually against the stable renders. Native Explorer/Finder qualification is unrun."
+  "license": "MIT OR Apache-2.0; trademarks reserved",
+  "method": "Real RGBA exports. Premultiplied Lanczos from native 1024 for 20/40 and Apple 824 at (100,100) on 1024. Nightly: round(0.8 * RGB) per final pixel; copy alpha. No SVG rendering.",
+  "schema": "aha-studio/channel-icons/v1",
+  "source_master": "wordcraft-1024.png",
+  "source_name": "wordcraft"
 }

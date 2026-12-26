@@ -4,7 +4,7 @@
 //! rules can match them. Without one the app id is empty.
 
 /// Matches the `.desktop` file and hicolor icon name, so Wayland docks pick up the icon.
-pub const APP_ID: &str = "ai.storyteller.wordcraft";
+pub const APP_ID: &str = "com.ahaos.studio.inkwell";
 
 /// Immutable startup identity. The desktop selects it before any UI/runtime service is created.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +33,7 @@ pub fn identity() -> LaunchIdentity {
 pub const fn id_for(identity: LaunchIdentity) -> &'static str {
     match identity {
         LaunchIdentity::Stable => APP_ID,
-        LaunchIdentity::NightlyV1 => "ai.storyteller.wordcraft.nightly-v1",
+        LaunchIdentity::NightlyV1 => "com.ahaos.studio.inkwell.nightly",
     }
 }
 
@@ -43,13 +43,14 @@ pub fn app_id() -> &'static str {
 
 pub const fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "WordCraft",
-        LaunchIdentity::NightlyV1 => "WordCraft Nightly",
+        LaunchIdentity::Stable => "Aha Inkwell",
+        LaunchIdentity::NightlyV1 => "Aha Inkwell Nightly",
     }
 }
 
-pub const fn stable_services_for(identity: LaunchIdentity) -> bool {
-    matches!(identity, LaunchIdentity::Stable)
+pub const fn stable_services_for(_identity: LaunchIdentity) -> bool {
+    // Upstream update/control/agent services are unavailable in both Aha channels.
+    false
 }
 
 pub fn stable_services_allowed() -> bool {
@@ -63,13 +64,28 @@ mod tests {
     fn nightly_identity_is_distinct_and_never_enables_stable_services() {
         assert_eq!(id_for(LaunchIdentity::Stable), APP_ID);
         assert_ne!(id_for(LaunchIdentity::NightlyV1), APP_ID);
-        assert!(stable_services_for(LaunchIdentity::Stable));
+        assert!(!stable_services_for(LaunchIdentity::Stable));
         assert!(!stable_services_for(LaunchIdentity::NightlyV1));
     }
 
     #[test]
     fn the_channel_names_are_distinct_and_keep_the_stable_name() {
-        assert_eq!(name_for(LaunchIdentity::Stable), "WordCraft");
-        assert_eq!(name_for(LaunchIdentity::NightlyV1), "WordCraft Nightly");
+        assert_eq!(name_for(LaunchIdentity::Stable), "Aha Inkwell");
+        assert_eq!(name_for(LaunchIdentity::NightlyV1), "Aha Inkwell Nightly");
     }
+}
+
+#[cfg(test)]
+#[test]
+fn studio_channel_names_are_exact() {
+    assert_eq!(name_for(LaunchIdentity::Stable), "Aha Inkwell");
+    assert_eq!(name_for(LaunchIdentity::NightlyV1), "Aha Inkwell Nightly");
+}
+
+#[test]
+fn studio_window_and_bundle_ids_match_the_edition() {
+    assert_eq!(id_for(LaunchIdentity::Stable), "com.ahaos.studio.inkwell");
+    assert_eq!(id_for(LaunchIdentity::NightlyV1), "com.ahaos.studio.inkwell.nightly");
+    assert_eq!(name_for(LaunchIdentity::Stable), "Aha Inkwell");
+    assert_eq!(name_for(LaunchIdentity::NightlyV1), "Aha Inkwell Nightly");
 }

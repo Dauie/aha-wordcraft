@@ -1055,7 +1055,7 @@ fn title_bar_discord_button_keeps_accent_fill_and_icon_contrast_in_wide_and_narr
                 assert!(has_label, "{theme} {width}: wide Discord pill must paint its \"Discord\" label");
             }
 
-            // Clicking the button dispatches `ui.discord` and opens the community URL.
+            // Clicking the button dispatches `ui.discord`. This edition has no community link: nothing opens.
             h.get_by_role_and_label(Role::Button, "Discord").click();
             let mut opened = None;
             for _ in 0..4 {
@@ -1066,11 +1066,7 @@ fn title_bar_discord_button_keeps_accent_fill_and_icon_contrast_in_wide_and_narr
                     }
                 }
             }
-            assert_eq!(
-                opened.as_deref(),
-                Some("https://discord.gg/artcraft"),
-                "{theme} {width}: clicking the Discord button should open the community URL"
-            );
+            assert_eq!(opened, None, "{theme} {width}: this edition opens no community page");
         }
     }
 }

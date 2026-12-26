@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+
+# This upstream path cannot produce an independently identified Aha package.
+# Refuse before sourcing helpers, inspecting the host, building or launching a version probe.
+printf '%s\n' 'Aha Studio: legacy packaging disabled. Channel-specific packaging is not qualified.' >&2
+exit 2
+
 # Build and package WordCraft for Linux (<arch> is x86_64 or aarch64, or riscv64 when cross-compiling):
 #
 #   $DIST/wordcraft-<version>-linux-<arch>.AppImage  any distro with glibc >= the build host's

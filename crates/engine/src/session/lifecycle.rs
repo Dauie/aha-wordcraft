@@ -118,7 +118,7 @@ impl Session {
             goal_x,
             page_hint,
             registry,
-            author: "WordCraft User".into(),
+            author: "Aha Inkwell User".into(),
             initials: String::new(),
             painter: None,
             copied_format: None,

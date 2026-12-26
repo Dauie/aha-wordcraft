@@ -17,10 +17,9 @@ mod appimage_env;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
-mod control_server;
-mod default_apps;
 mod gpu_memory;
 mod launch_profile;
+mod studio_profile;
 #[cfg(any(target_os = "macos", test))]
 mod native_menu;
 mod nightly_session;
@@ -31,17 +30,13 @@ mod process_identity;
 mod profile_root;
 mod region;
 
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use craft::automation::args::{ControlOptions, EnvNames, FlagNames, Source, control_port};
-use craft::automation::control::ControlChannel;
 use craft::dialogs::service::{FilePanels, FileService};
 use craft::host::target::{Backend, ShellInfo};
 use craft::host::{Host, Wake};
 use craft::platform::appearance::SystemReader;
 use craft::platform::clipboard::{Clipboard, ClipboardImage, SystemClipboard};
-use craft::platform::default_app::{DefaultApp, DefaultAppError};
 use craft::platform::logs::{self, LogNames, crash};
 use craft::platform::open::{DroppedFile, FileIntake, IntakeSender};
 use craft::print::spool::Spool;
@@ -72,8 +67,6 @@ struct App {
     settings: SharedSettings<Prefs>,
     /// The print spool, a handle on the one in the app's services: jobs being sent finish first.
     spool: Spool,
-    /// The token file `--control` wrote, removed at exit; its server runs in the agent link.
-    control: Option<control_server::TokenFile>,
     /// The app binary's last step as the app leaves, run once at the end of `finish` (a Nightly
     /// quit ends the process inside AppKit's terminate, after eframe's `on_exit`).
     exit: Option<Box<dyn FnOnce()>>,
@@ -165,12 +158,6 @@ impl App {
         self.app.session.finish_recovery();
         if let Err(e) = self.settings.lock().flush() {
             log::warn!("preferences: {e}");
-        }
-        if let Some(file) = self.control.take() {
-            file.remove();
-        }
-        if !launch_profile::current().is_nightly() {
-            self.app.start_pending_update();
         }
         if let Some(exit) = self.exit.take() {
             exit();
@@ -384,20 +371,8 @@ fn x11_libraries() -> Result<(), String> {
     if missing.is_empty() { Ok(()) } else { Err(missing.join("; ")) }
 }
 
-/// The type of the "make WordCraft the default app" button's action.
-type MakeDefault = Box<dyn Fn() -> Result<DefaultApp, DefaultAppError>>;
-
-/// What the app takes from its host beyond the runtime: File › Print through the system spooler,
-/// personal templates (#2852, made on first save in `Templates` in the settings folder), and making
-/// WordCraft the default app for Word documents (#295; macOS has no way to, so no button there).
-fn services(spool: Spool, intake: FileIntake, nightly: bool) -> Services {
-    // Nightly never claims the stable app's file associations: the button would rewrite the same
-    // OS registration the stable WordCraft owns.
-    #[cfg(any(unix, windows))]
-    let make_default_app = (!cfg!(target_os = "macos") && !nightly)
-        .then(|| -> MakeDefault { Box::new(|| craft::platform::default_app::make_default(&default_apps::identity())) });
-    #[cfg(not(any(unix, windows)))]
-    let make_default_app: Option<MakeDefault> = None;
+/// Do not register this build using the upstream application's file associations.
+fn services(spool: Spool, intake: FileIntake, _nightly: bool) -> Services {
     Services {
         print: Some(spool),
         #[cfg(any(windows, unix))]
@@ -408,7 +383,7 @@ fn services(spool: Spool, intake: FileIntake, nightly: bool) -> Services {
             craft::print::driver_settings_dialog(job, Some(owner.get())).map_err(|error| error.to_string())
         })),
         templates_dir: wordcraft_control_key::settings_dir().map(|d| d.join("Templates")),
-        make_default_app,
+        make_default_app: None,
         intake: Some(intake),
         #[cfg(all(unix, not(target_os = "macos")))]
         set_primary_text: Some(Box::new(primary::set)),
@@ -433,19 +408,13 @@ fn app_icon() -> Option<egui::IconData> {
 }
 
 const USAGE: &str = "\
-wordcraft — the WordCraft desktop app
+Aha Inkwell
 
 USAGE:
-  wordcraft [--sample] [--control PORT] [--control-token TOKEN | --control-token-file PATH] [FILE…]
+  aha-inkwell [--sample] [FILE…]
 
 OPTIONS:
   --sample                     open the sample document
-  --control PORT               start the localhost control server on PORT, for agents and scripts
-                               (or set WORDCRAFT_CONTROL_PORT); see docs/control-protocol.md
-  --control-token TOKEN        the 64 hex digits clients authenticate with
-                               (or set WORDCRAFT_CONTROL_TOKEN); without one a token is generated
-  --control-token-file PATH    read the token from a file instead
-                               (or set WORDCRAFT_CONTROL_TOKEN_FILE)
   --version                    print the version
   -h, --help                   print this help
 ";
@@ -541,11 +510,8 @@ fn complain(message: std::fmt::Arguments<'_>) {
     let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("wordcraft: {message}\n"));
 }
 
-fn initialize_nightly_process_identity() -> Result<(), process_identity::IdentityError> {
-    process_identity::initialize(
-        build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1,
-        wordcraft_ui_egui::os_window::id_for(wordcraft_ui_egui::os_window::LaunchIdentity::NightlyV1),
-    )
+fn initialize_studio_process_identity() -> Result<(), process_identity::IdentityError> {
+    process_identity::initialize(studio_profile::id())
 }
 
 /// Whether a refusal may also open a native message box. Standard error always carries the reason;
@@ -566,12 +532,12 @@ fn report_launch_profile_error(error: &str) {
         || cfg!(target_os = "macos")
         || (cfg!(target_os = "linux") && ["DISPLAY", "WAYLAND_DISPLAY"].into_iter().any(|key| std::env::var_os(key).is_some_and(|v| !v.is_empty())));
     if refusal_dialog(build_flavor::COMPILED, desktop_session, cfg!(target_os = "macos")) {
-        if let Err(identity) = initialize_nightly_process_identity() {
+        if let Err(identity) = initialize_studio_process_identity() {
             complain(format_args!("launch profile: {identity}"));
             return;
         }
         let _ = rfd::MessageDialog::new()
-            .set_title("WordCraft Nightly")
+            .set_title("Aha Inkwell Nightly")
             .set_description(error)
             .set_level(rfd::MessageLevel::Error)
             .set_buttons(rfd::MessageButtons::Ok)
@@ -581,17 +547,25 @@ fn report_launch_profile_error(error: &str) {
 
 /// Select the immutable launch profile before any startup service or side effect.
 fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
-    // The launch profile is decided before logging, crash handling, the update helper,
+    // The launch profile is decided before logging, crash handling,
     // fonts, preferences or the settings folder.
     let argv: Vec<_> = std::env::args_os().skip(1).collect();
+    if build_flavor::COMPILED == build_flavor::BuildFlavor::Stable
+        && argv.len() == 1 && argv.first().is_some_and(|arg| arg == "--version" || arg == "-V")
+    {
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), "{}", studio_version_line());
+        return None;
+    }
     // Plain `--version` / `-V` on nightly: answered before root resolution, validation,
     // process identity, IPC or any window.
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && build_flavor::version_query(&argv) {
-        let line = build_flavor::version(build_flavor::COMPILED, env!("WORDCRAFT_BUILT_VERSION"));
+        let line = studio_version_line();
         let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{line}\n").as_bytes());
         return None;
     }
     let had_separator = launch_profile::had_launcher_separator(&argv);
+    let argv = studio_profile::arguments(argv);
     let early = craft_nightly::prepare_launch(build_flavor::COMPILED, &profile_root::spec(), argv, &craft_nightly::StartupOptions::new())
         .unwrap_or_else(|error| {
             report_launch_profile_error(&error.to_string());
@@ -601,11 +575,13 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     // `craft_nightly::prepare_launch` skips root validation and profile installation for
     // version queries, so answer and exit before any startup side effect.
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 && early.is_version_query() {
-        let line = build_flavor::version(build_flavor::COMPILED, env!("WORDCRAFT_BUILT_VERSION"));
+        let line = studio_version_line();
         let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{line}\n").as_bytes());
         return None;
     }
-    if let Err(error) = initialize_nightly_process_identity() {
+    if early.is_version_query() { std::process::exit(2); }
+    studio_profile::confirm(&early.profile);
+    if let Err(error) = initialize_studio_process_identity() {
         report_launch_profile_error(&error.to_string());
         std::process::exit(2);
     }
@@ -620,8 +596,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     }
     // One data root for everything the app keeps: preferences, window place, logs, recovery,
     // fonts, templates, dictionaries and control token files all come from it.
-    if let Some(root) = launch_profile::current().root()
-        && let Err(error) = wordcraft_control_key::use_settings_dir(root.to_path_buf())
+    if let Err(error) = wordcraft_control_key::use_settings_dir(studio_profile::root().to_path_buf())
     {
         report_launch_profile_error(&error);
         std::process::exit(2);
@@ -673,6 +648,12 @@ fn run_with_visible_root_fallback(
 /// geometry, opens requested documents or the Start screen, starts the control server when
 /// asked, and runs the eframe event loop.
 fn main() -> eframe::Result {
+    studio_profile::guard();
+    // An upstream helper invocation is never an ordinary file-open request.
+    if std::env::args_os().skip(1).any(|arg| arg == "--finish-update" || arg.to_string_lossy().starts_with("--finish-update=")) {
+        eprintln!("This edition does not accept update helpers. Use Aha Store.");
+        return Ok(());
+    }
     // Windows: the print helper is a copy of this program that runs one job in its own process.
     // It reads only its own job folder, so it runs before the launch profile is parsed: a Nightly
     // wants a profile on every start, and the helper must print without one.
@@ -681,35 +662,20 @@ fn main() -> eframe::Result {
         std::process::exit(code);
     }
     let Some(arguments) = prepare_launch() else { return Ok(()) };
-    // Windows: the update helper is a copy of this program started with `--finish-update`.
-    // A Nightly never updates itself: the Launcher owns its updates.
-    #[cfg(windows)]
-    if !launch_profile::current().is_nightly()
-        && let Some(result) = craft::update::self_update::finish(&wordcraft_ui_egui::UPDATE_APP, &arguments)
-    {
-        std::process::exit(i32::from(result.is_err()));
-    }
     // Linux: before anything reads another program's AppImage variables, or a thread starts (#5653).
     #[cfg(target_os = "linux")]
     let start_over_failed = appimage_env::drop_inherited();
-    // Still carrying them, this process must never update itself: the update would replace the
-    // other program's file.
-    #[cfg(target_os = "linux")]
-    let updates_unsafe = start_over_failed.is_some();
-    #[cfg(not(target_os = "linux"))]
-    let updates_unsafe = false;
     // Before any thread or logger starts: re-exec on Linux glibc with MALLOC_TRIM_THRESHOLD_
     // fixed so large freed document/render buffers return to the OS.
     wordcraft_engine::malloc_tuning::apply();
     // First, so the panic hook (set once, by this call; the later one only gives it the crash-log
     // folder) and every start-up warning are recorded.
     let logger = logs::install(LogNames::new("wordcraft"));
-    crash::install("WordCraft", env!("CARGO_PKG_VERSION"), None);
+    crash::install("Aha Inkwell", env!("CARGO_PKG_VERSION"), None);
     #[cfg(target_os = "linux")]
     if let Some(e) = start_over_failed {
-        log::error!("couldn't start again without another program's AppImage variables, so the self-update is off in this window: {e}");
+        log::error!("couldn't start again without another program's AppImage variables, continuing without self-update: {e}");
     }
-    let mut flags = ControlOptions::default();
     let mut sample = false;
     let (args, other_files) = text_args(arguments);
     // The Launcher's own hand-off: `--` ends the options, so nothing after it is read as one and
@@ -720,41 +686,12 @@ fn main() -> eframe::Result {
     // name merely looks like one of these (`-NSNotes.docx`) is still opened (#7849 review).
     let args = if cfg!(target_os = "macos") { without_launch_args(args) } else { args };
     let mut documents: Vec<String> = Vec::new();
-    let mut bad_control: Option<Option<String>> = None;
-    let mut missing_value: Option<&'static str> = None;
-    let mut args = args.into_iter().peekable();
-    while let Some(a) = args.next() {
+    for a in args {
         match a.as_str() {
-            // A flag after `--control` stays a flag; a bad or missing port is an error (#1426).
-            // Port 0 is refused after the variables are read: the port names the control server's files.
-            "--control" => {
-                let port = args.next_if(|p| p.strip_prefix('-').is_none_or(|n| n.starts_with(|c: char| c.is_ascii_digit())));
-                match port.as_deref().and_then(|p| control_port(p).ok()) {
-                    Some(p) => {
-                        flags.port = Some(p);
-                        flags.sources.port = Some(Source::Flag);
-                    }
-                    None => bad_control = Some(port),
-                }
-            }
-            "--control-token" => match args.next() {
-                Some(token) => {
-                    flags.token = Some(token);
-                    flags.sources.token = Some(Source::Flag);
-                }
-                None => missing_value = Some("--control-token"),
-            },
-            "--control-token-file" => match args.next() {
-                Some(path) => {
-                    flags.token_file = Some(PathBuf::from(path));
-                    flags.sources.token_file = Some(Source::Flag);
-                }
-                None => missing_value = Some("--control-token-file"),
-            },
             "--sample" => sample = true,
             "--version" => {
                 // A nightly build reported its channel line before this parser ran.
-                println!("wordcraft {} ({})", env!("CARGO_PKG_VERSION"), build_sha());
+                println!("{}", studio_version_line());
                 return Ok(());
             }
             // Before the window opens (#968). Unlike `print!`, a closed stdout can't panic.
@@ -768,35 +705,6 @@ fn main() -> eframe::Result {
     // After the loop, so a document before `--` opens before the ones after it (a stable launch's
     // `a.docx -- b.docx` used to be reversed when the Launcher's list was the one collected first).
     let files = documents_to_open(documents, after_separator);
-    // After the loop, so `--version` later on the line still wins.
-    if let Some(port) = bad_control {
-        let got = port.map(|p| format!(", got {p:?}")).unwrap_or_default();
-        complain(format_args!("--control needs a port number from 1 to 65535{got}"));
-        std::process::exit(2);
-    }
-    if let Some(flag) = missing_value {
-        complain(format_args!("{flag} needs a value"));
-        std::process::exit(2);
-    }
-    // The flags over the variables; a bad variable names itself, never the token.
-    let names = EnvNames::for_app("WORDCRAFT");
-    let control = match ControlOptions::resolve(flags, &names).and_then(|o| o.check(&FlagNames::default(), &names).map(|()| o)) {
-        Ok(options) => options,
-        Err(e) => {
-            complain(format_args!("error: {e}"));
-            std::process::exit(2);
-        }
-    };
-    if control.port == Some(0) {
-        complain(format_args!("--control needs a port number from 1 to 65535, got \"0\""));
-        std::process::exit(2);
-    }
-    // Nightly runs the Launcher's documents only: no control server, token file or automation
-    // switch, and none inherited from a stable launch's environment.
-    if launch_profile::current().is_nightly() && (control.port.is_some() || control.token.is_some() || control.token_file.is_some()) {
-        complain(format_args!("a WordCraft Nightly window does not start a control server; open documents through ArtCraft Launcher"));
-        std::process::exit(2);
-    }
     let nightly = launch_profile::current().is_nightly();
     let settings_dir = wordcraft_control_key::settings_dir();
     // The log file lives in the settings directory, next to the preferences; opened after the
@@ -807,7 +715,7 @@ fn main() -> eframe::Result {
         match settings_dir.as_ref().filter(|_| prefs::enabled()).map(|d| d.join("logs")) {
             Some(dir) => match logger.attach_dir(&dir) {
                 Ok(path) => {
-                    crash::install("WordCraft", env!("CARGO_PKG_VERSION"), Some(dir));
+                    crash::install("Aha Inkwell", env!("CARGO_PKG_VERSION"), Some(dir));
                     log::info!("WordCraft {} ({}), log file {}", env!("CARGO_PKG_VERSION"), build_sha(), path.display());
                 }
                 // Standard error only by now (`attach_dir` gave up on the file).
@@ -818,13 +726,11 @@ fn main() -> eframe::Result {
     }
     // A Nightly window always carries its own id; a stable one keeps the Flatpak sandbox's id
     // when it runs inside one (so docks match the flatpak's desktop file).
-    let app_id = match launch_profile::current().root() {
-        Some(_) => wordcraft_ui_egui::os_window::app_id().to_string(),
-        None => std::env::var("FLATPAK_ID").ok().filter(|id| !id.is_empty()).unwrap_or_else(|| wordcraft_ui_egui::os_window::APP_ID.to_string()),
-    };
+    let app_id = wordcraft_ui_egui::os_window::app_id().to_string();
     let mut options = eframe::NativeOptions {
+        persistence_path: Some(studio_profile::root().join("eframe.ron")),
         viewport: egui::ViewportBuilder::default()
-            .with_title(wordcraft_ui_egui::os_window::name_for(wordcraft_ui_egui::os_window::identity()))
+            .with_title(if nightly { "Aha Inkwell Nightly" } else { "Aha Inkwell" })
             .with_app_id(app_id)
             .with_inner_size([1440.0, 920.0])
             .with_min_inner_size(wordcraft_ui_egui::window_geometry::MIN_SIZE)
@@ -908,7 +814,7 @@ fn main() -> eframe::Result {
         }
     };
     let session_health_warning: Option<String> = health_unavailable.then(|| {
-        "WordCraft Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
+        "Aha Inkwell Nightly could not record session health in its private profile. You can still edit, but abnormal-exit detection is unavailable."
             .to_string()
     });
     let previous_nightly_unclean = nightly_record.as_ref().is_some_and(nightly_session::Session::previous_unclean);
@@ -936,7 +842,7 @@ fn main() -> eframe::Result {
         let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
         let (file_service, panels) = FileService::new(Wake::new(wake.clone()));
         let host = Arc::new(
-            Host::builder(wordcraft_ui_egui::APP)
+            Host::builder(craft::host::AppInfo { id: wordcraft_ui_egui::os_window::app_id(), ..wordcraft_ui_egui::APP })
                 .i18n(wordcraft_ui_egui::i18n::catalogs())
                 .files(Arc::new(file_service))
                 .settings(Arc::new(settings.clone()))
@@ -991,25 +897,7 @@ fn main() -> eframe::Result {
         if std::env::var("WORDCRAFT_FILE_DIALOG").is_ok_and(|v| v.trim().eq_ignore_ascii_case("builtin")) {
             app = app.with_fallback_chooser(true);
         }
-        if nightly {
-            // The Launcher installs Nightly; Help › Check for Updates says so instead.
-            app.use_launcher_updates();
-        } else {
-            app.set_startup_update_check(true);
-            // After the preferences, so the reason it gives is in the interface language.
-            if updates_unsafe {
-                app.disable_self_update();
-            }
-        }
-        // Language packs from the suite's font store; an Install click is the person's own.
-        // Nightly keeps its own store in the profile, so a pack installed there is not a
-        // change to the stable apps' shared fonts.
-        match launch_profile::current().root() {
-            Some(root) => wordcraft_engine::packs::use_font_store_in(root.join("FontStore"), true),
-            None => {
-                wordcraft_engine::packs::use_font_store(true);
-            }
-        }
+        wordcraft_engine::packs::use_font_store_in(studio_profile::root().join("FontStore"), true);
         // The first blank document, like every other: the Normal template's formatting
         // (#4237), on the paper of the region chosen in File › Options, else the system's
         // (#838), in the saved proofing language.
@@ -1026,47 +914,10 @@ fn main() -> eframe::Result {
                 log::warn!("local recovery unavailable: {e}");
             }
         }
-        // Agents in the open window: while the person lets them in (File › Options › Agents › Let
-        // AI agents use this window; with the suite's AI-MCP flag, the ArtCraft Launcher's switch),
-        // the agent link serves them and publishes where, so `wordcraft-cli mcp` finds the window.
-        // `--control` runs its own server for the whole run instead. Allow Agent Control off
-        // refuses both. A Nightly window serves none.
-        let mut control_server = None;
-        if !nightly {
-            let settings_dir = wordcraft_control_key::settings_dir();
-            // A file a crashed launch left behind names a port nothing serves; before this
-            // launch's own listener, so it doesn't keep it.
-            if let Some(dir) = &settings_dir {
-                craft::automation::agents::remove_stale_connection(dir);
-            }
-            let allow = settings.lock().get().integrations.agents.allow_agent_control;
-            let launched = match control.port {
-                Some(port) if !allow => {
-                    complain(format_args!("File › Options › Agents › Allow Agent Control is off: not listening on port {port}"));
-                    None
-                }
-                Some(port) => control_server::start(&control, port, WindowHost::of(&ctx), settings_dir.as_deref()),
-                None => None,
-            };
-            let link = match launched {
-                Some((rx, started)) => {
-                    app = app.with_control(ControlChannel::new(rx));
-                    let (listening, token_file) = started.split();
-                    control_server = Some(token_file);
-                    craft::automation::agents::AgentLink::from_launch(listening)
-                }
-                None => craft::automation::agents::AgentLink::new(settings_dir, format!("WordCraft {}", env!("CARGO_PKG_VERSION"))),
-            };
-            let switch = craft::automation::agents::AgentSwitch::watch(wordcraft_ui_egui::agents::LAUNCHER_APP_ID, {
-                let ctx = ctx.clone();
-                move || ctx.request_repaint()
-            });
-            app = app.with_agents(wordcraft_ui_egui::agents::Agents::new(link, switch));
-        }
         // Nothing to open (no files, no sample, no control channel driving the editor): start
         // on File › Home, as Word does (#766), unless the Start screen option is off. Files
         // the OS hands over later open on top of it and close it.
-        if files.is_empty() && other_files.is_empty() && !sample && control.port.is_none() {
+        if files.is_empty() && other_files.is_empty() && !sample {
             app.start_screen();
         }
         // A Word template named here starts a new document based on it (#3433).
@@ -1085,7 +936,7 @@ fn main() -> eframe::Result {
         }
         if previous_nightly_unclean {
             app.status_long(
-                    "The previous WordCraft Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
+                    "The previous Aha Inkwell Nightly session did not finish normally. You can report a problem from Help › About. No diagnostics have been sent.",
                 );
             noticed_in_window.store(true, std::sync::atomic::Ordering::Relaxed);
         }
@@ -1103,7 +954,6 @@ fn main() -> eframe::Result {
             drops,
             settings,
             spool,
-            control: control_server,
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
@@ -1117,6 +967,16 @@ fn main() -> eframe::Result {
         log::warn!("preferences: {e}");
     }
     result
+}
+
+// Both the standalone probe and the later parser must report the same compiled edition.
+fn studio_version_line() -> String {
+    let version = env!("WORDCRAFT_BUILT_VERSION");
+    match build_flavor::COMPILED {
+        build_flavor::BuildFlavor::Stable => format!("aha-inkwell {version} ({})", build_sha()),
+        // Preserve the exact legacy technical Nightly line, not a stable app alias.
+        build_flavor::BuildFlavor::NightlyV1 => build_flavor::version(build_flavor::COMPILED, version),
+    }
 }
 
 // Not on macOS: APFS refuses file names that aren't valid UTF-8, so no such file can exist there.
@@ -1296,7 +1156,7 @@ mod smoke {
             let (settings, _) = prefs::open(false, &mut Store::in_memory());
             let lang = wordcraft_ui_egui::i18n::Lang::from_pref(&settings.lock().get().language);
             let host = Arc::new(
-                Host::builder(wordcraft_ui_egui::APP)
+                Host::builder(craft::host::AppInfo { id: wordcraft_ui_egui::os_window::app_id(), ..wordcraft_ui_egui::APP })
                     .i18n(wordcraft_ui_egui::i18n::catalogs())
                     .files(Arc::new(files))
                     .settings(Arc::new(settings.clone()))
@@ -1304,7 +1164,7 @@ mod smoke {
                     .build(),
             );
             let spec = InstallSpec::new(ShellInfo::current(), Arc::new(SystemWindows))
-                .app_id("ai.storyteller.wordcraft")
+                .app_id(wordcraft_ui_egui::os_window::app_id())
                 .placement(Arc::new(Mutex::new(Store::in_memory())));
             embed::install(&ctx, spec, &wordcraft_ui_egui::ui_fonts(lang)).map_err(|e| e.to_string()).unwrap();
             let mut frames = Frames::over(ctx.clone());
@@ -1325,7 +1185,6 @@ mod smoke {
                     drops,
                     settings,
                     spool,
-                    control: None,
                     exit: None,
                 },
                 frames,
@@ -1462,7 +1321,7 @@ mod smoke {
         run.settle();
         assert!(run.app.app.dialog_host_mut().shows_modal());
         let tree = run.frames.tree();
-        for label in ["WordCraft", "Contributors", "Models", "Language data"] {
+        for label in ["Aha Inkwell", "Contributors", "Models", "Language data"] {
             assert!(tree.keys().into_iter().any(|key| craft::ui::testing::access::name(&tree, key) == Some(label)), "About exposes {label}");
         }
         run.step(vec![egui::Event::Key {
