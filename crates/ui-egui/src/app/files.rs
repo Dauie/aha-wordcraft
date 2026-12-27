@@ -1,4 +1,4 @@
-use craft::host::{PickId, Picked};
+use craft::host::Picked;
 use craft::platform::open::{DroppedFile, Intake};
 use craft::quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
 use craft::ui::dialog::{DialogId, DialogResult, HostedUnsavedChangesDialog, UnsavedChangesDialog};
@@ -23,6 +23,8 @@ pub(crate) struct Closing {
     pub params: Value,
     /// The open Save Changes prompt, when the guard waits for an answer.
     pub prompt: Option<DialogId>,
+    /// Recheck the close from the start once no pending save can change which files are current.
+    waiting_for_browser_writes: bool,
 }
 
 impl WordApp {
@@ -60,7 +62,10 @@ impl WordApp {
         }
         let guard = CloseGuard::new(scope, documents);
         let step = guard.current().copied().map_or(GuardStep::Finished, GuardStep::Ask);
-        self.closing = Some(Closing { guard, then, params, prompt: None, window: self.windows.shown(), document: self.session.document_id() });
+        self.closing = Some(Closing {
+            guard, then, params, prompt: None, window: self.windows.shown(), document: self.session.document_id(),
+            waiting_for_browser_writes: false,
+        });
         self.drive_guard(step, None)
     }
 
@@ -68,6 +73,13 @@ impl WordApp {
     /// `reason` is why the last save failed; the prompt that comes back shows it.
     fn drive_guard(&mut self, mut step: GuardStep<u64>, mut reason: Option<String>) -> Result<Value, String> {
         loop {
+            if !matches!(step, GuardStep::Cancelled) && self.browser_save_pending()
+                && let Some(closing) = &mut self.closing
+            {
+                closing.waiting_for_browser_writes = true;
+                self.status(tl!("Waiting for the save to finish…"));
+                return Ok(json!({"pending": "save"}));
+            }
             match step {
                 GuardStep::Ask(doc) => return self.ask_prompt(doc, reason.take()),
                 GuardStep::Cancelled => {
@@ -368,6 +380,26 @@ impl WordApp {
         })
     }
 
+    /// A standalone browser write could replace any open document's file. Don't decide to
+    /// discard or close a document until the outcomes have been applied in order.
+    pub(crate) fn browser_save_pending(&self) -> bool {
+        self.services.take_browser_saves.is_some() && !self.saves_in_flight.is_empty()
+    }
+
+    fn resume_close_after_browser_writes(&mut self) {
+        if self.browser_save_pending() || !self.closing.as_ref().is_some_and(|c| c.waiting_for_browser_writes) {
+            return;
+        }
+        let Some(closing) = self.closing.take() else { return };
+        if closing.guard.scope() == CloseScope::Quit {
+            self.ask_before_quit();
+        } else if self.activate_close_owner(closing.window, closing.document)
+            && let Err(error) = self.run(&closing.then, closing.params)
+        {
+            self.status(error);
+        }
+    }
+
     /// Web: a save of this document is still in the browser's picker (#1315). The document
     /// looks saved, but nothing is written yet, so New/Open ask first.
     pub(crate) fn save_unconfirmed(&self) -> bool {
@@ -428,11 +460,25 @@ impl WordApp {
     /// save goes on once it is written and the document is unchanged since; a cancelled or failed
     /// save brings the prompt back with the reason.
     pub(crate) fn settle_saves(&mut self) {
-        let tickets: Vec<PickId> = self.saves_in_flight.iter().map(|s| s.ticket).collect();
-        for ticket in tickets {
+        self.browser_save_suggestions.retain(|document, _| self.session.is_open(*document));
+        let completed = self.services.take_browser_saves.as_ref().map_or_else(Vec::new, |take| take());
+        let other: Vec<_> = self.saves_in_flight.iter().filter(|save| !completed.iter().any(|event| event.ticket == save.ticket))
+            .map(|save| (save.ticket, None)).collect();
+        let tickets = completed.into_iter().map(|save| (save.ticket, Some(save))).chain(other);
+        for (ticket, kept) in tickets {
             let Some(picked) = self.host.files().take_answer(ticket) else { continue };
             let Some(i) = self.saves_in_flight.iter().position(|s| s.ticket == ticket) else { continue };
             let mut save = self.saves_in_flight.swap_remove(i);
+            if let Some(displaced) = kept.as_ref().and_then(|event| event.displaced)
+                && matches!(&picked, Picked::Saved { .. })
+            {
+                self.on_document(displaced, |s| s.dirty = true);
+                // A failed concurrent save cannot restore a saved state whose file was replaced.
+                for other in self.saves_in_flight.iter_mut().filter(|s| s.document == displaced) {
+                    other.dirty_before = true;
+                    other.written_rev = None;
+                }
+            }
             if save.export_copy {
                 self.settle_browser_export(&save.name, picked);
                 continue;
@@ -468,6 +514,9 @@ impl WordApp {
                 log::info!("saved {} through the save picker", save.name);
                 // The text is in a file now: a later save of the same text that fails leaves it saved.
                 if save.marked_saved {
+                    if kept.is_some() && matches!(picked, Picked::Saved { .. } | Picked::Downloaded(_)) {
+                        self.on_document(save.document, |s| s.dirty = save_state(s) != save.rev || source_pending(s));
+                    }
                     // An earlier save of other text that fails later finds this text written.
                     for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document) {
                         if other.rev == save.rev {
@@ -492,10 +541,11 @@ impl WordApp {
                     && picked.records_file()
                     && let Some(path) = picked.first_path()
                 {
-                    if save.document == current {
-                        self.session.path = Some(path);
+                    self.on_document(save.document, |s| s.path = Some(path));
+                    if let Some(suggestion) = kept.and_then(|event| event.suggested_name) {
+                        self.browser_save_suggestions.insert(save.document, suggestion);
                     } else {
-                        let _ = self.session.with_document(save.document, |s| s.path = Some(path));
+                        self.browser_save_suggestions.remove(&save.document);
                     }
                 }
             } else if save.marked_saved {
@@ -532,7 +582,9 @@ impl WordApp {
             }
             // The guard waits on this save when it asks about no one and its front document is
             // the one saved. An embedded object's file is no save of the document (#8823).
-            let waits = !save.embedded_file && self.closing.as_ref().is_some_and(|c| c.prompt.is_none() && c.guard.current() == Some(&save.document));
+            let waits = !save.embedded_file && self.closing.as_ref().is_some_and(|c| {
+                !c.waiting_for_browser_writes && c.prompt.is_none() && c.guard.current() == Some(&save.document)
+            });
             if !waits {
                 continue;
             }
@@ -574,6 +626,7 @@ impl WordApp {
                 self.status(e);
             }
         }
+        self.resume_close_after_browser_writes();
     }
 
     /// Whether a save before New/Open/Close counts: it happened, and kept everything.
@@ -590,6 +643,10 @@ impl WordApp {
     pub fn close_requested(&mut self) -> bool {
         if self.printing.busy() {
             self.status(tl!("Wait for the print job to finish submitting before closing."));
+            return false;
+        }
+        if self.browser_save_pending() {
+            self.ask_before_quit();
             return false;
         }
         if self.quit_requested {
@@ -724,6 +781,11 @@ impl WordApp {
             "file.exportPdf" => return format!("{}.pdf", self.title_stem()),
             "file.exportPng" => return format!("{}.png", self.title_stem()),
             _ => {}
+        }
+        if matches!(id, "file.save" | "file.saveAs")
+            && let Some(name) = self.browser_save_suggestions.get(&self.session.document_id())
+        {
+            return name.clone();
         }
         if id == "file.save"
             && self.browser_saves()

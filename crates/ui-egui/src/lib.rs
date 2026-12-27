@@ -113,7 +113,7 @@ pub(crate) use app::works_without_document;
 pub use app::fonts::ui_fonts;
 #[cfg(any(windows, unix))]
 pub use printing::native_print_papers;
-pub use services::{PrintPaper, Services};
+pub use services::{CompletedBrowserSave, PrintPaper, Services};
 pub use state::{AutoSaveBlock, keeps_everything};
 
 /// A status-bar message and when it stops showing.
@@ -572,6 +572,8 @@ pub struct WordApp {
     read_from: Option<std::path::PathBuf>,
     /// Web: saves the browser's picker hasn't finished yet (#1315).
     saves_in_flight: Vec<SaveInFlight>,
+    /// Safe next picker names when the actual saved paths have different extensions from the bytes.
+    browser_save_suggestions: std::collections::HashMap<u64, String>,
     /// The Save Changes prompt this window is running and the command it holds back.
     pub(crate) closing: Option<app::Closing>,
     /// The file dialog the host is showing, and what its answer is for ([`file_dialogs`]).

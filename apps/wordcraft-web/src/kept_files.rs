@@ -1,15 +1,14 @@
-//! The files of the page when it keeps its own work: Save writes into the file the user chose before.
-//!
-//! Everything else, the pickers, downloads and exported copies, is the browser service's.
+//! The standalone page serializes browser writes by physical file. Exporting a copy joins the
+//! same queue as a document save, but never takes ownership of the picked destination.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use craft::host::{FileError, FileHandle, Files, PendingPick, PickId, PickRequest, Picked, WriteIntent};
 use craft::platform::browser_files::BrowserFiles;
-use wordcraft_ui_egui::DOCUMENT_PURPOSE;
+use wordcraft_ui_egui::{CompletedBrowserSave, DOCUMENT_PURPOSE, tl};
 
-use crate::save_dialog::{self, Saved};
+use crate::browser_write_queue::{self, Destination, DownloadBaseline, Error, Intent, Outcome, Request, SaveMode};
 
 /// A document's save, from the request until its answer is taken.
 struct Save {
@@ -22,17 +21,22 @@ struct Save {
 pub struct KeptFiles {
     inner: Arc<BrowserFiles>,
     saves: Arc<Mutex<Vec<Save>>>,
+    completed: Arc<Mutex<Vec<CompletedBrowserSave>>>,
     wake: Arc<dyn Fn() + Send + Sync>,
 }
 
 impl KeptFiles {
     /// `wake` runs when a save has ended, for the pass that takes its answer.
     pub fn new(inner: Arc<BrowserFiles>, wake: impl Fn() + Send + Sync + 'static) -> Self {
-        Self { inner, saves: Arc::default(), wake: Arc::new(wake) }
+        Self { inner, saves: Arc::default(), completed: Arc::default(), wake: Arc::new(wake) }
+    }
+
+    pub fn take_completed(&self) -> Vec<CompletedBrowserSave> {
+        std::mem::take(&mut *lock(&self.completed))
     }
 }
 
-fn lock(saves: &Mutex<Vec<Save>>) -> MutexGuard<'_, Vec<Save>> {
+fn lock<T>(saves: &Mutex<T>) -> MutexGuard<'_, T> {
     saves.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -65,7 +69,8 @@ impl Files for KeptFiles {
     }
 
     fn pending_pick(&self) -> Option<PendingPick> {
-        let open = lock(&self.saves).iter().find(|save| save.answer.is_none()).map(|save| save.request.clone());
+        // Hold leaving the page until the app has applied the outcome and any displacement.
+        let open = lock(&self.saves).first().map(|save| save.request.clone());
         open.map(|request| PendingPick { request, sheet: false }).or_else(|| self.inner.pending_pick())
     }
 
@@ -82,32 +87,43 @@ impl Files for KeptFiles {
     }
 
     fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
-        let name = request.file_name.clone().unwrap_or_default();
-        if !request.purpose.starts_with(DOCUMENT_PURPOSE) || name.is_empty() || !save_dialog::available() {
-            return self.inner.save(request, bytes);
-        }
+        let name = request.file_name.clone().filter(|name| !name.is_empty()).unwrap_or_else(|| "Document.docx".into());
+        let mode = if request.save_as { SaveMode::SaveAs } else { SaveMode::Save };
+        let intent = match request.purpose.strip_prefix(DOCUMENT_PURPOSE).and_then(|key| key.parse().ok()) {
+            Some(document) => Intent::Save { document, mode, download_baseline: DownloadBaseline::Handoff },
+            None => Intent::Copy,
+        };
         // The inner files own the id space: a Folder pick opens no picker and only yields an id.
         let id = self.inner.pick(PickRequest::folder("kept-save"));
         self.inner.forget(id);
-        let (document, same_file) = (request.purpose.clone(), !request.save_as);
         lock(&self.saves).push(Save { id, request, answer: None });
-        let (inner, saves, wake) = (self.inner.clone(), self.saves.clone(), self.wake.clone());
-        save_dialog::save(&document, &name.clone(), "Document", same_file, bytes, move |saved| {
-            let answer = match saved {
-                Saved::File(name) => Picked::Saved { path: name.into(), file_type: None },
-                Saved::Cancelled => Picked::Cancelled,
-                Saved::Failed(error) => Picked::Failed(error),
-                Saved::NoDialog(bytes) => match inner.write(Path::new(&name), &bytes, WriteIntent::Save) {
-                    Ok(_) => Picked::Downloaded(name),
-                    Err(error) => Picked::Failed(error.to_string()),
-                },
-            };
-            // A forgotten save is no longer in the list.
-            if let Some(save) = lock(&saves).iter_mut().find(|save| save.id == id) {
-                save.answer = Some(answer);
-            }
-            wake();
-        });
+        let (inner, saves, completed, wake) = (self.inner.clone(), self.saves.clone(), self.completed.clone(), self.wake.clone());
+        browser_write_queue::submit(
+            Request { ticket: id, intent, destination: Destination::Pick, name, kind: tl!("Document").into(), bytes },
+            move |name, bytes| inner.write(Path::new(name), bytes, WriteIntent::Save).map(|_| ()).map_err(|error| error.to_string()),
+            move |ticket, outcome| {
+                let mut event = CompletedBrowserSave { ticket, displaced: None, suggested_name: None };
+                let answer = match outcome {
+                    Outcome::File { name, suggested_name, displaced } => {
+                        event.displaced = displaced;
+                        event.suggested_name = suggested_name;
+                        Picked::Saved { path: name.into(), file_type: None }
+                    }
+                    Outcome::Cancelled => Picked::Cancelled,
+                    Outcome::Failed(error) => Picked::Failed(match error {
+                        Error::IdentityUnknown => tl!("The browser could not verify which file was chosen.").into(),
+                        Error::FileChanged => tl!("The document's file changed. Please save again.").into(),
+                        Error::Browser(error) => error,
+                    }),
+                    Outcome::Downloaded(name) => Picked::Downloaded(name),
+                };
+                if let Some(save) = lock(&saves).iter_mut().find(|save| save.id == ticket) {
+                    save.answer = Some(answer);
+                    lock(&completed).push(event);
+                }
+                wake();
+            },
+        );
         id
     }
 

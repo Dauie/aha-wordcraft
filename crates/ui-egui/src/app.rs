@@ -150,6 +150,7 @@ impl WordApp {
             autosave_choice: None,
             read_from: None,
             saves_in_flight: Vec::new(),
+            browser_save_suggestions: Default::default(),
             file_panel_queue: None,
             fallback_chooser: false,
             font_generation: wordcraft_fonts::FontDb::global().generation(),
@@ -523,7 +524,10 @@ impl WordApp {
             // Publish settled non-empty selections to the primary selection (#6473).
             crate::system_clipboard::share_selection(self, &ctx);
             self.frame_ms = monotonic_ms() - t0;
-            // Typing and formatting land here, after `logic` has reported.
+        }
+        // Typing and formatting land here, after `logic` has reported. In standalone web the
+        // leave-page guard includes parked documents, so publish after a window switch too.
+        if !moved(self) || self.services.take_browser_saves.is_some() {
             self.report_dirty();
         }
         // The synthetic step this frame took is done even when drawing ended early.

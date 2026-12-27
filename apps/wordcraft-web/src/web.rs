@@ -102,10 +102,11 @@ pub fn start() {
 
                     // Files: the browser's pickers and downloads; a host page stores what is saved instead.
                     let browser = Arc::new(BrowserFiles::new(waker(&ctx)));
-                    let files: Arc<dyn Files> = if app_bridge.is_some() {
-                        Arc::new(crate::host::HostedFiles::new(browser))
+                    let kept = app_bridge.is_none().then(|| Arc::new(crate::kept_files::KeptFiles::new(browser.clone(), waker(&ctx))));
+                    let files: Arc<dyn Files> = if let Some(kept) = &kept {
+                        kept.clone()
                     } else {
-                        Arc::new(crate::kept_files::KeptFiles::new(browser, waker(&ctx)))
+                        Arc::new(crate::host::HostedFiles::new(browser))
                     };
                     if app_bridge.is_none()
                         && let Err(e) = guard_unload(dirty.clone(), files.clone())
@@ -133,6 +134,9 @@ pub fn start() {
                     session.normal_store = Some(std::sync::Arc::new(NormalStore));
                     let messages = Rc::new(RefCell::new(Vec::new()));
                     let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
+                    if let Some(kept) = kept {
+                        services.take_browser_saves = Some(Box::new(move || kept.take_completed()));
+                    }
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());
                     }

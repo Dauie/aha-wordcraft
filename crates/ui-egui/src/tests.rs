@@ -3152,6 +3152,101 @@ fn web_save_goes_back_into_the_documents_own_file_only() {
     assert_ne!(other.purpose, first.purpose, "another document of the same name");
 }
 
+type BrowserCompletions = std::rc::Rc<std::cell::RefCell<Vec<crate::CompletedBrowserSave>>>;
+
+fn retained_picker_app() -> (WordApp, WebSaves, BrowserCompletions) {
+    let (mut a, saves) = web_picker_app();
+    let outcomes = BrowserCompletions::default();
+    let take = outcomes.clone();
+    a.services.take_browser_saves = Some(Box::new(move || std::mem::take(&mut *take.borrow_mut())));
+    (a, saves, outcomes)
+}
+
+fn finish_retained(saves: &WebSaves, outcomes: &BrowserCompletions, ticket: PickId, ended: Ended, displaced: Option<u64>) {
+    saves.finish(ticket, ended);
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced, suggested_name: None });
+}
+
+#[test]
+fn web_close_waits_before_discarding_the_previous_owner_of_a_file() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let first = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, None);
+    a.settle_saves();
+    assert!(!a.session.dirty);
+    a.run("file.new", json!({})).unwrap();
+    let replacement = a.session.document_id();
+    assert_ne!(replacement, first);
+    a.run("text.insert", json!({"text": "replacement"})).unwrap();
+    a.run("file.saveAs", json!({"path": "novel.docx"})).unwrap();
+    a.show_document(first).unwrap();
+    let close = a.run("file.close", json!({})).unwrap();
+    assert_eq!(close["pending"], "save");
+    assert!(a.session.is_open(first), "a clean document can still lose its file to a pending save");
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, Some(first));
+    a.settle_saves();
+    assert!(a.session.is_open(first));
+    assert!(a.session.document_dirty(first));
+    assert!(!a.session.document_dirty(replacement));
+    assert_eq!(prompt(&a), Some("saveChanges"), "the previous owner now has no saved copy");
+}
+
+#[test]
+fn web_failed_save_cannot_restore_a_file_replaced_by_another_document() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let first = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, None);
+    a.settle_saves();
+    a.run("file.saveAs", json!({"path": "my-copy.docx"})).unwrap();
+    let copying = saves.last();
+    a.run("file.new", json!({})).unwrap();
+    a.run("text.insert", json!({"text": "replacement"})).unwrap();
+    a.run("file.saveAs", json!({"path": "novel.docx"})).unwrap();
+    // Both answers reach this frame. Process the overwrite first, as it happened on disk,
+    // even though the earlier Save As dialog belonged to the first document.
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, Some(first));
+    finish_retained(&saves, &outcomes, copying, Ended::Failed("disk full".into()), None);
+    a.settle_saves();
+    assert!(a.session.document_dirty(first), "the old file was replaced and the copy failed");
+    assert!(!a.session.dirty, "the replacing document was saved");
+}
+
+#[test]
+fn web_quit_waits_for_a_picked_copy_that_could_replace_its_own_file() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let owner = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, None);
+    a.settle_saves();
+    assert!(!a.session.dirty);
+    a.run("file.save", json!({"path": "alternate.docx", "copy": true})).unwrap();
+    assert!(a.browser_save_pending());
+    assert!(crate::control::close_refused(&a, "file.closeDocument", &json!({"id": owner, "force": true})).is_some());
+    let quit = a.ask_before_quit();
+    assert_eq!(quit["quit"], false, "a clean source does not make a picked copy safe to abandon");
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, Some(owner));
+    a.settle_saves();
+    assert!(!a.quit_requested);
+    assert!(a.session.dirty);
+    assert_eq!(prompt(&a), Some("saveChanges"));
+}
+
+#[test]
+fn web_committed_path_and_safe_save_suggestion_are_distinct() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    a.run("file.save", json!({})).unwrap();
+    let ticket = saves.last();
+    assert!(saves.0.answer_to(ticket, Picked::Saved { path: "Copy.other".into(), file_type: None }));
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced: None, suggested_name: Some("Safe.docx".into()) });
+    a.settle_saves();
+    assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("Copy.other")));
+    assert!(!a.session.dirty);
+    a.run("file.save", json!({})).unwrap();
+    assert_eq!(saves.0.requests().last().unwrap().file_name.as_deref(), Some("Safe.docx"));
+}
+
 /// #1315: Save in the prompt before Close waits for the picker: Close runs only once the file
 /// is written and closed.
 #[test]

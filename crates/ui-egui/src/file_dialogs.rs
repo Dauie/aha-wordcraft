@@ -671,7 +671,8 @@ impl WordApp {
 
     pub(crate) fn settle_browser_export(&mut self, name: &str, picked: Picked) {
         match picked {
-            Picked::Saved { .. } | Picked::Downloaded(_) => self.export_finished(name),
+            Picked::Saved { path, .. } => self.export_finished(&path.to_string_lossy()),
+            Picked::Downloaded(name) => self.export_finished(&name),
             Picked::Failed(error) | Picked::Unavailable(error) => {
                 self.fail_export(crate::i18n::fmt(tl!("Couldn't download {name}: {error}"), &[("name", name), ("error", &error)]));
             }

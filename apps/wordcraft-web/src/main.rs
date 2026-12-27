@@ -29,8 +29,8 @@ mod host;
 mod kept_files;
 #[cfg(any(target_arch = "wasm32", test))]
 mod page_params;
-#[cfg(target_arch = "wasm32")]
-mod save_dialog;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_write_queue;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
