@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-title" content="Aha Inkwell">
   <title>Aha Inkwell</title>
   <link data-trunk rel="icon" href="../../assets/app-icon/wordcraft.ico" />
-  <link data-trunk rel="rust" data-cargo-profile="web-release" data-bin="wordcraft-web" data-wasm-opt="z" data-weak-refs />
+  <link data-trunk rel="rust" data-cargo-profile="web-release" data-bin="wordcraft-web" data-wasm-opt="z" data-wasm-opt-params="--enable-bulk-memory --enable-bulk-memory-opt --enable-call-indirect-overlong --enable-multivalue --enable-mutable-globals --enable-nontrapping-float-to-int --enable-reference-types --enable-sign-ext" data-weak-refs />
   <link rel="stylesheet" href="./editor.css">
   <link data-trunk rel="copy-file" href="editor.css">
   <!-- aha-store-styles -->
