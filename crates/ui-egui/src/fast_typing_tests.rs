@@ -11,12 +11,13 @@ use wordcraft_engine::Session;
 struct Page {
     ctx: egui::Context,
     app: WordApp,
+    keys_after_hook: Vec<Key>,
 }
 
 impl Page {
     fn new() -> Self {
         let app = WordApp::new(Session::new(wordcraft_doc::Document::new()), Services::default());
-        let mut page = Self { ctx: crate::test_harness::context(), app };
+        let mut page = Self { ctx: crate::test_harness::context(), app, keys_after_hook: Vec::new() };
         page.frames(6);
         let ctx = page.ctx.clone();
         page.app.canvas.focus_page(&ctx);
@@ -31,6 +32,11 @@ impl Page {
         let app = &mut self.app;
         embed::before_input(&self.ctx, |out| app.frame_input(out));
         app.hand_over_keys(&self.ctx, &mut raw);
+        self.keys_after_hook.clear();
+        self.keys_after_hook.extend(raw.events.iter().filter_map(|event| match event {
+            Event::Key { key, pressed: true, .. } => Some(*key),
+            _ => None,
+        }));
         self.ctx
             .run_ui(raw, |ui| {
                 crate::test_harness::logic(ui.ctx(), app);
@@ -103,10 +109,15 @@ fn end_tab_and_return_reach_the_page_in_their_input_frames() {
     events.extend([true, false].map(|pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE }));
     events.extend(stroke(Key::End, Modifiers::NONE));
     page.frame(events);
+    assert_eq!(page.keys_after_hook, [Key::End], "the app hook leaves End in the clicked frame");
+    // Craft's pointer handling defers the tail after the press to this pass.
+    page.frame(Vec::new());
     assert_eq!(page.app.session.sel.focus, Pos::body(0, 6), "End moves the caret past the whole line, not to the clicked character");
     page.frame(stroke(Key::Tab, Modifiers::NONE));
+    assert_eq!(page.keys_after_hook, [Key::Tab]);
     assert!(page.app.canvas.focused(&page.ctx));
     assert_eq!(page.text(), "abcdef\t", "one standalone Tab is typed immediately");
     page.frame(stroke(Key::Enter, Modifiers::NONE));
+    assert_eq!(page.keys_after_hook, [Key::Enter]);
     assert_eq!(page.app.session.sel.focus, Pos::body(1, 0), "Return starts exactly one new paragraph immediately");
 }
