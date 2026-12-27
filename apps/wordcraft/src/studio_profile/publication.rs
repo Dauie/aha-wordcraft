@@ -1,6 +1,26 @@
 //! Publish a complete, marked edition directory. No replace operation or in-place repair.
-use std::path::Path;
-use super::MARKER;
+use std::path::{Component, Path, PathBuf};
+
+pub(super) const STABLE: &str = "com.ahaos.studio.inkwell";
+pub(super) const NIGHTLY: &str = "com.ahaos.studio.inkwell.nightly";
+pub(super) const MARKER: &str = ".aha-studio-profile-v1";
+
+pub(super) fn choose(home: PathBuf, app: &str) -> Option<PathBuf> {
+    if !home.is_absolute() || home.parent().is_none() || home.components().any(|c| c == Component::ParentDir) {
+        return None;
+    }
+    let base = if cfg!(windows) { home } else if cfg!(target_os = "macos") {
+        home.join("Library/Application Support")
+    } else {
+        home.join(".config")
+    };
+    Some(base.join(app))
+}
+
+pub(super) fn platform(app: &str) -> Option<PathBuf> {
+    let variable = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
+    std::env::var_os(variable).and_then(|home| choose(home.into(), app))
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Failure { Unsupported, Parent, Existing, Staging, Commit, Sync, Changed }
@@ -190,7 +210,7 @@ mod unix {
         fn search_only_ancestors_do_not_relax_parent_or_link_policy() -> Result<(), Failure> {
             use std::os::unix::fs::{PermissionsExt, symlink};
             use std::fs::{Permissions, remove_dir, remove_file, set_permissions};
-            let app = super::super::super::STABLE;
+            let app = super::super::STABLE;
             let outer = std::env::temp_dir().canonicalize().map_err(|_| Failure::Parent)?
                 .join(format!("{app}-traversal-{}", std::process::id()));
             let parent = outer.join("settings");
@@ -218,7 +238,7 @@ mod unix {
         // both starters saw absence, both finished, then one publishes and the other loses.
         #[test]
         fn first_launch_is_complete_or_absent() -> Result<(), Failure> {
-            let app = super::super::super::STABLE;
+            let app = super::super::STABLE;
             let base = std::env::temp_dir().canonicalize().map_err(|_| Failure::Parent)?
                 .join(format!("{app}-publication-{}", std::process::id()));
             std::fs::DirBuilder::new().mode(0o700).create(&base).map_err(|_| Failure::Parent)?;

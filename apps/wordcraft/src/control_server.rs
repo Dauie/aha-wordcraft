@@ -2,10 +2,8 @@
 //! user asked for.
 //!
 //! A connection authenticates once with the token (`docs/control-protocol.md`, Token). When no
-//! token or token file is supplied, the app generates a token and writes it to
-//! `<settings>/control-key.<instance>` (mode 0600) after the port is bound, and removes the file
-//! when the window closes. The server itself goes to the agent link for the run
-//! (`AgentLink::from_launch`), so File › Options › Agents says the launch options manage it.
+//! token or token file is supplied, the app generates a token and writes it to its Aha profile
+//! (mode 0600) after the port is bound. It removes the file before releasing the port.
 
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -17,37 +15,26 @@ use craft::automation::control::ControlRequest;
 use craft::automation::server::{Listening, serve};
 use craft::ui::runtime::windows::WindowHost;
 
-/// A running control server. [`Control::shut_down`] it when the window closes.
+/// A running control server. Its token is removed before the listening field frees the port.
 pub struct Control {
-    /// Dropping it stops accepting connections and frees the port.
     listening: Listening,
-    /// The default token file this run wrote; a token file the user supplied is never removed.
     created: Option<PathBuf>,
 }
 
 impl Control {
-    /// The server, for the agent link to keep for the whole run (`AgentLink::from_launch`), and the
-    /// token file this run wrote, which the app removes when the window closes.
-    pub fn split(self) -> (Listening, TokenFile) {
-        (self.listening, TokenFile(self.created))
+    pub fn port(&self) -> u16 {
+        self.listening.addr.port()
     }
 
-    /// Stop accepting connections and remove the token file this run wrote, if any.
     #[cfg(test)]
-    pub fn shut_down(self) {
-        let (listening, file) = self.split();
-        drop(listening);
-        file.remove();
+    fn shut_down(self) {
+        drop(self);
     }
 }
 
-/// The default token file a run wrote, if any; a token file the user supplied is never removed.
-pub struct TokenFile(Option<PathBuf>);
-
-impl TokenFile {
-    /// Removes the file this run wrote.
-    pub fn remove(self) {
-        remove(self.0.as_deref());
+impl Drop for Control {
+    fn drop(&mut self) {
+        remove(self.created.as_deref());
     }
 }
 
@@ -102,9 +89,17 @@ fn start_with(
 ) -> Result<(Receiver<ControlRequest>, Control), StartError> {
     let listener =
         TcpListener::bind(("127.0.0.1", port)).map_err(|e| StartError::Other(format!("control server failed to bind 127.0.0.1:{port}: {e}")))?;
+    let port = listener.local_addr().map_err(|e| StartError::Other(e.to_string()))?.port();
+    // Keep the port held while deleting a published token if the accept thread cannot start.
+    let _reservation = listener.try_clone().map_err(|e| StartError::Other(e.to_string()))?;
     let created = settings.filter(|_| options.token.is_none() && options.token_file.is_none()).map(|dir| wordcraft_control_key::key_path(dir, port));
-    // The port was free, so no other run owns a file left here.
-    remove(created.as_deref());
+    // The port was free, so no other run owns a file left here. Never serve an old token.
+    if let Some(path) = created.as_deref()
+        && let Err(e) = std::fs::remove_file(path)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(StartError::Other(format!("cannot remove the stale Aha Inkwell control token: {e}")));
+    }
     let effective = ControlOptions { token_file: created.clone().or_else(|| options.token_file.clone()), ..options.clone() };
     let token = match token_for(&effective) {
         Ok(t) => t,
@@ -202,7 +197,7 @@ mod tests {
         // Bound: the default file holds the token that opens the port.
         let (_rx, control) = start_retrying_token_timeout(&options, 0, host(), Some(&dir), ControlOptions::server_token);
         let path = control.created.clone().unwrap();
-        assert_eq!(path, wordcraft_control_key::key_path(&dir, 0));
+        assert_eq!(path, wordcraft_control_key::key_path(&dir, control.port()));
         let token = std::fs::read_to_string(&path).unwrap();
         #[cfg(unix)]
         {
@@ -210,6 +205,7 @@ mod tests {
             assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         }
         assert!(ControlClient::connect(control.listening.addr, token.trim()).is_ok());
+        assert!(ControlClient::connect_challenged(control.listening.addr, token.trim()).is_ok());
         control.shut_down();
         assert!(!path.exists());
 
@@ -454,11 +450,13 @@ mod tests {
     fn a_stale_key_file_is_replaced() {
         let dir = TempDir::new("wordcraft-control-stale");
         std::fs::create_dir_all(&dir.0).unwrap();
-        let p = wordcraft_control_key::key_path(&dir.0, 0);
-        std::fs::write(&p, "old").unwrap();
-
         let options = ControlOptions::default();
-        let (_rx, control) = start_retrying_token_timeout(&options, 0, host(), Some(&dir.0), ControlOptions::server_token);
+        let (_rx, first) = start_retrying_token_timeout(&options, 0, host(), Some(&dir.0), ControlOptions::server_token);
+        let port = first.port();
+        let p = wordcraft_control_key::key_path(&dir.0, port);
+        first.shut_down();
+        std::fs::write(&p, "old").unwrap();
+        let (_rx, control) = start_retrying_token_timeout(&options, port, host(), Some(&dir.0), ControlOptions::server_token);
         let token = std::fs::read_to_string(&p).unwrap();
         assert_ne!(token.trim(), "old");
         assert!(ControlClient::connect(control.listening.addr, token.trim()).is_ok());
@@ -468,17 +466,22 @@ mod tests {
     #[test]
     fn an_accept_thread_spawn_failure_aborts_start_and_removes_the_key() {
         let dir = TempDir::new("wordcraft-control-spawn-fail");
-        let path = wordcraft_control_key::key_path(&dir.0, 0);
         let options = ControlOptions::default();
+        let mut published = None;
         let result =
-            try_start_retrying_token_timeout_with(&options, 0, host(), Some(&dir.0), ControlOptions::server_token, |_listener, _token, _host| {
+            try_start_retrying_token_timeout_with(&options, 0, host(), Some(&dir.0), ControlOptions::server_token, |listener, _token, _host| {
+                let addr = listener.local_addr().unwrap();
+                let path = wordcraft_control_key::key_path(&dir.0, addr.port());
                 assert!(path.exists(), "startup wrote the token file before spawning");
+                published = Some(path);
+                drop(listener);
+                assert!(TcpListener::bind(addr).is_err(), "the token still exists, so the port must stay reserved");
                 Err(std::io::Error::other("injected accept thread spawn failure"))
             });
         assert!(
             matches!(result, Err((_, StartError::Other(ref msg))) if msg.contains("cannot start the accept thread")),
             "a server without its accept thread must not report success"
         );
-        assert!(!path.exists(), "failed startup must remove its published key");
+        assert!(!published.unwrap().exists(), "failed startup must remove its published key");
     }
 }

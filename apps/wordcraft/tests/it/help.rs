@@ -37,8 +37,8 @@ fn help_and_h_print_the_options_and_exit() {
         for option in ["aha-inkwell [--sample] [FILE…]", "--sample", "--version", "-h, --help"] {
             assert!(stdout.contains(option), "{flag}: {option} missing from: {stdout}");
         }
-        // This edition refuses `--control`, so its help does not offer it.
-        assert!(!stdout.contains("--control"), "{flag}: stdout: {stdout}");
+        assert!(stdout.contains("--control PORT"), "{flag}: stdout: {stdout}");
+        assert!(!stdout.contains("--control-token"), "{flag}: stdout: {stdout}");
         assert!(stderr.is_empty(), "{flag}: stderr: {stderr}");
     }
 }

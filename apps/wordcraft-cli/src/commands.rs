@@ -8,7 +8,7 @@ use wordcraft_doc::{Document, PartKind, StoryRef};
 use wordcraft_engine::{CmdError, Session};
 
 use crate::args::{
-    self, Command, ConvertArgs, FileArgs, JsonArgs, McpArgs, ParityArgs, Password, RenderArgs, RunArgs, TextArgs, ValidateArgs, ZoteroArgs,
+    self, Command, ConvertArgs, FileArgs, JsonArgs, ParityArgs, Password, RenderArgs, RunArgs, TextArgs, ValidateArgs, ZoteroArgs,
 };
 use crate::error::CliError;
 use crate::script;
@@ -109,7 +109,7 @@ fn set_author(s: &mut Session, name: &str) -> std::result::Result<(), String> {
 
 /// `mcp`'s headless backend: a session confined to `roots`, its author `author` when given. The caller confines the
 /// process to the same roots first (`confine_process`), which a test must not do.
-fn headless_mcp(
+pub(crate) fn headless_mcp(
     roots: std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>,
     author: Option<&str>,
 ) -> std::result::Result<wordcraft_mcp::Headless, String> {
@@ -352,96 +352,6 @@ fn severity_label(s: wordcraft_validate::Severity) -> &'static str {
     }
 }
 
-const MCP_NEEDS_ROOTS: &str = "mcp: give both --automation-read-root DIR and --automation-write-root DIR: an agent's \
-     commands may read only inside the read root and write only inside the write root (the same folder may be both)";
-
-/// Why `mcp` won't start while the suite's AI-MCP flag is on but the launcher's switch keeps agents
-/// out of the window: without roots it would have no folders to work in.
-const MCP_NEEDS_ROOTS_OR_AGENTS: &str = "mcp: give both --automation-read-root DIR and --automation-write-root DIR, or \
-     turn on AI agents in ArtCraft Launcher › Settings › AI agents to work in WordCraft's open window and its agent folder";
-
-/// Why `mcp` won't start without the suite's AI-MCP flag and both roots (shared rule 18), whether or
-/// not the person lets agents use the window: the window takes the calls only from a CLI whose roots
-/// are its agent folders (RFC-0015 §6).
-const MCP_NEEDS_ROOTS_OR_CONSENT: &str = "mcp: give both --automation-read-root DIR and --automation-write-root DIR: an agent's \
-     commands may read only inside the read root and write only inside the write root (the same folder may be both). To work in \
-     WordCraft's open window, turn on File › Options › Agents › Let AI agents use this window and give its agent folders \
-     (Documents/ArtCraft/Agents/WordCraft by default) as both roots";
-
-/// `--connect HOST:PORT`, from before `mcp` found the window by itself: kept for one release,
-/// ignored with this note on stderr, then removed.
-const MCP_CONNECT_DEPRECATED: &str = "wordcraft-cli: --connect is deprecated and will be removed in the next release: \
-     `wordcraft-cli mcp` finds the open WordCraft window by itself while File › Options › Agents › Let AI agents \
-     use this window is on and its roots are the window's agent folders (with the suite's AI-MCP flag: while AI agents \
-     are on in ArtCraft Launcher › Settings › AI agents). The address given is not used.";
-
-/// The suite's AI-MCP flag and whether the person lets agents use WordCraft's window: with the flag
-/// the ArtCraft Launcher's switch, without it File › Options › Agents › Let AI agents use this
-/// window, saved in the app's settings folder.
-#[cfg(not(test))]
-fn agents_state() -> (bool, bool) {
-    let flag = wordcraft_mcp::live::mcp_flag();
-    let consent = wordcraft_mcp::LiveConfig::installed().is_some_and(|c| wordcraft_mcp::live::read_integrations(&c.config_dir).connect_agents);
-    (flag, wordcraft_mcp::live::agents_allowed_now(consent))
-}
-
-/// The agent folders the open window confines agents to: its saved folders, the default agent folder
-/// for an empty one; `None` without a settings folder.
-#[cfg(not(test))]
-fn window_agent_folders() -> Option<wordcraft_mcp::live::AgentFolders> {
-    let config = wordcraft_mcp::LiveConfig::installed()?;
-    Some(wordcraft_mcp::live::read_agent_settings(&config.config_dir).folders_with(config.default_folder.as_deref()))
-}
-
-#[cfg(test)]
-fn window_agent_folders() -> Option<wordcraft_mcp::live::AgentFolders> {
-    None
-}
-
-/// Unit tests run `mcp` as without the suite's flag, whatever this machine's flags say; the plan
-/// itself is tested for every combination (`mcp_plan`), and the binary's tests set the flag.
-#[cfg(test)]
-fn agents_state() -> (bool, bool) {
-    (false, false)
-}
-
-/// How `mcp` runs.
-#[derive(Debug)]
-enum McpPlan {
-    /// A headless session confined to both roots.
-    Headless(std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>),
-    /// The open window while agents may use it, otherwise a headless session in the given roots
-    /// or the app's agent folder ([`wordcraft_mcp::Live`]).
-    Live(Option<std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>>),
-}
-
-/// `mcp`'s plan. With `--headless`, a headless session that needs both roots (shared rule 18). Without the suite's
-/// AI-MCP flag (`flag`), both roots too: the live client while the person lets agents use the window (`switch`: File ›
-/// Options › Agents) and the roots are the window's agent folders (`same_folders`), so the window enforces the same roots
-/// as the CLI (RFC-0015 §6); otherwise a headless session in them. With the flag, the launcher's switch (`switch`) sends
-/// calls to the window, which confines them to its agent folders; without the switch, the live client when both roots are
-/// given, so nothing it does is unconfined; otherwise a refusal.
-fn mcp_plan(
-    roots: Option<std::sync::Arc<wordcraft_engine::file_access::AutomationRoots>>,
-    headless: bool,
-    flag: bool,
-    switch: bool,
-    same_folders: bool,
-) -> std::result::Result<McpPlan, &'static str> {
-    let both = roots.clone().filter(|r| r.read_root().is_some() && r.write_root().is_some());
-    if headless {
-        return both.map(McpPlan::Headless).ok_or(MCP_NEEDS_ROOTS);
-    }
-    if !flag {
-        let both = both.ok_or(MCP_NEEDS_ROOTS_OR_CONSENT)?;
-        return Ok(if switch && same_folders { McpPlan::Live(Some(both)) } else { McpPlan::Headless(both) });
-    }
-    if switch || both.is_some() {
-        return Ok(McpPlan::Live(roots));
-    }
-    Err(MCP_NEEDS_ROOTS_OR_AGENTS)
-}
-
 /// Whether the output at `path` is written as a copy (`file.save`'s `copy`): one that can't carry
 /// the document's password stays plain, as the usage text says, where a save is refused (#7593).
 fn plain_copy(path: &str) -> bool {
@@ -451,7 +361,7 @@ fn plain_copy(path: &str) -> bool {
 /// Escape an output path for a `wrote <path>` confirmation line: backslashes are escaped on non-Windows
 /// platforms (where `\` is a filename character and could otherwise collide with `\n`, `\r`, `\t`, or
 /// `\u{...}`), while Windows keeps `\` as the path separator.
-fn escape_output_path(path: &str) -> String {
+pub(crate) fn escape_output_path(path: &str) -> String {
     escape_text(path, !cfg!(windows))
 }
 
@@ -485,7 +395,7 @@ pub(crate) fn dispatch(command: Command, io: &mut Io) -> Result<u8> {
         Command::Commands(a) => commands(a, io).map(|()| 0),
         Command::Parity(a) => parity(a, io).map(|()| 0),
         Command::Validate(a) => validate(a, io),
-        Command::Mcp(a) => mcp(a, io).map(|()| 0),
+        Command::Mcp(a) => crate::mcp::serve(a, io).map(|()| 0),
         Command::Zotero(a) => zotero(a, io).map(|()| 0),
     }
 }
@@ -824,73 +734,6 @@ fn parity(a: ParityArgs, io: &mut Io) -> Result<()> {
     } else {
         write_stdout(io, |o| writeln!(o, "{}", serde_json::to_string_pretty(&p).unwrap_or_default()))
     }
-}
-
-/// `mcp`: MCP on stdin and stdout, through the open WordCraft window or a headless session in the roots (see [`McpPlan`]).
-fn mcp(a: McpArgs, io: &mut Io) -> Result<()> {
-    if a.connect.is_some() {
-        errln!(io, "{MCP_CONNECT_DEPRECATED}");
-    }
-    let roots = wordcraft_engine::file_access::AutomationRoots::new(a.read_root.as_deref(), a.write_root.as_deref())
-        .map_err(|e| CliError::Failed(format!("mcp: {e}")))?;
-    // The roots are shown escaped: a folder name can hold a newline or a terminal escape.
-    let show = |root: Option<&Path>| root.map_or_else(|| "none".to_string(), |r| escape_output_path(&r.display().to_string()));
-    let (flag, switch) = agents_state();
-    // Without the flag the window takes the calls only when the roots are its agent folders (RFC-0015 §6).
-    let window_folders = (!flag && switch && !a.headless).then(window_agent_folders).flatten();
-    let same_folders = window_folders
-        .as_ref()
-        .is_some_and(|f| roots.as_deref().is_some_and(|r| wordcraft_mcp::live::same_folders(f, r.read_root(), r.write_root())));
-    if let Some(folders) = window_folders.as_ref().filter(|_| !same_folders && roots.is_some()) {
-        errln!(
-            io,
-            "wordcraft-cli: the roots aren't WordCraft's agent folders (read {}, write {}), so tool calls go to a headless session in the roots; give those folders as the roots to work in the window",
-            show(folders.read.as_deref()),
-            show(folders.write.as_deref())
-        );
-    }
-    let plan = mcp_plan(roots, a.headless, flag, switch, same_folders).map_err(|e| CliError::Usage(e.to_string()))?;
-    let backend: Box<dyn wordcraft_mcp::Backend> = match plan {
-        McpPlan::Headless(roots) => {
-            // Shared rule 18 (#7124): an agent entry point never runs unconfined. Every thread of this process, not only
-            // the server's: nothing reaches past the roots.
-            wordcraft_engine::file_access::confine_process(roots.clone());
-            errln!(io, "wordcraft-cli: files confined: read root {}, write root {}", show(roots.read_root()), show(roots.write_root()));
-            Box::new(headless_mcp(roots, a.author.as_deref()).map_err(CliError::Failed)?)
-        }
-        McpPlan::Live(roots) => {
-            let mut config = wordcraft_mcp::LiveConfig::installed()
-                .ok_or("mcp: can't find WordCraft's settings folder (no home folder; set WORDCRAFT_PROFILE_DIR)")?;
-            if let Some(roots) = &roots {
-                config.read_root = roots.read_root().map(Path::to_path_buf);
-                config.write_root = roots.write_root().map(Path::to_path_buf);
-                // Both roots given: every headless session works in them, so the whole process is confined to them.
-                // Calls to the window run in the app, inside its agent folders.
-                if config.read_root.is_some() && config.write_root.is_some() {
-                    wordcraft_engine::file_access::confine_process(roots.clone());
-                }
-            }
-            // Without the flag the window checks each call against the roots (RFC-0015 §6); with it the roots are for
-            // headless work only and the window confines calls to its agent folders.
-            config.bind_roots = !flag;
-            config.when_closed = a.when_closed.as_deref().and_then(wordcraft_mcp::live::WhenAppClosed::parse);
-            config.author = a.author;
-            config.system_region = Some(system_region());
-            config.launch = std::env::current_exe().ok().and_then(|exe| wordcraft_mcp::live::launcher(&exe));
-            let while_on = if flag { "AI agents are on in ArtCraft Launcher" } else { "File › Options › Agents lets AI agents use it" };
-            errln!(
-                io,
-                "wordcraft-cli: tool calls go to the open WordCraft window while {while_on}, otherwise to a headless session (read root {}, write root {}; none: WordCraft's agent folder)",
-                show(config.read_root.as_deref()),
-                show(config.write_root.as_deref())
-            );
-            Box::new(wordcraft_mcp::Live::new(config))
-        }
-    };
-    let mut server = wordcraft_mcp::Server::new(backend);
-    let stdin = std::io::stdin();
-    // A client that closes our stdout has hung up: `serve` returns BrokenPipe and we end cleanly.
-    Ok(server.serve(stdin.lock(), &mut *io.out)?)
 }
 
 fn zotero(a: ZoteroArgs, io: &mut Io) -> Result<()> {

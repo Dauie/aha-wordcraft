@@ -1,12 +1,12 @@
 //! A build selects its own profile. Neither a launcher nor an existing installation selects it.
 use std::ffi::{OsStr, OsString};
 mod publication;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-const STABLE: &str = "com.ahaos.studio.inkwell";
-const NIGHTLY: &str = "com.ahaos.studio.inkwell.nightly";
-const MARKER: &str = ".aha-studio-profile-v1";
+use publication::{NIGHTLY, STABLE};
+#[cfg(test)]
+use publication::{MARKER, choose};
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 fn nightly() -> bool {
@@ -35,7 +35,7 @@ fn refuse(reason: &'static str) -> ! {
 fn reserved(arg: &OsStr) -> bool {
     let text = arg.to_string_lossy();
     let key = text.split('=').next().unwrap_or_default();
-    matches!(key, "--profile-root" | "--launch-profile" | "--control" | "--connect" | "--mcp" | "--portable")
+    matches!(key, "--profile-root" | "--launch-profile" | "--connect" | "--mcp" | "--portable")
         || key.starts_with("--control-") || key.starts_with("--automation-")
 }
 
@@ -61,18 +61,6 @@ pub(crate) fn guard() {
     }
 }
 
-fn choose(home: PathBuf, app: &str) -> Option<PathBuf> {
-    if !home.is_absolute() || home.parent().is_none() || home.components().any(|c| c == Component::ParentDir) {
-        return None;
-    }
-    let base = if cfg!(windows) { home } else if cfg!(target_os = "macos") {
-        home.join("Library/Application Support")
-    } else {
-        home.join(".config")
-    };
-    Some(base.join(app))
-}
-
 /// Build a private header for the original Nightly parser. Preserve the user's own `--` delimiter.
 fn header(mut args: Vec<OsString>, path: &Path) -> Vec<OsString> {
     let leading = 0;
@@ -84,8 +72,7 @@ fn header(mut args: Vec<OsString>, path: &Path) -> Vec<OsString> {
 }
 
 pub(crate) fn arguments(args: Vec<OsString>) -> Vec<OsString> {
-    let variable = if cfg!(windows) { "LOCALAPPDATA" } else { "HOME" };
-    let Some(path) = std::env::var_os(variable).and_then(|h| choose(h.into(), id())) else {
+    let Some(path) = publication::platform(id()) else {
         refuse("The operating system did not supply an absolute user settings location.");
     };
     // Publish before the shared validator can create a bare destination. It still validates
@@ -116,10 +103,12 @@ mod tests {
     use super::*;
     #[test]
     fn no_external_profile_or_control_authority() {
-        for arg in ["--control", "--control-token-file=x", "--profile-root=x", "--launch-profile", "--automation-read-root", "--portable"] {
+        for arg in ["--control-token-file=x", "--profile-root=x", "--launch-profile", "--automation-read-root", "--portable"] {
             assert!(reserved(OsStr::new(arg)));
         }
-        assert!(!reserved(OsStr::new("drawing.ext")));
+        for arg in ["--control", "--control=9111", "drawing.ext"] {
+            assert!(!reserved(OsStr::new(arg)));
+        }
         for key in ["WORDCRAFT_CONFIG_DIR", "WORDCRAFT_PROFILE_DIR", "WORDCRAFT_CONTROL_TOKEN", "AHA_INKWELL_CONTROL_PORT", "AHA_INKWELL_NIGHTLY_CONTROL_TOKEN_FILE"] {
             assert!(inherited(|k| k == key));
         }

@@ -1,5 +1,5 @@
 //! The control channel's token file, one rule for the app (which writes it) and the MCP bridge
-//! (which reads it): `<settings>/control-key.<instance>`. See `docs/control-protocol.md`, Token.
+//! (which reads it): `<settings>/aha-inkwell-control-<port>.token`.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 use std::path::{Path, PathBuf};
@@ -29,17 +29,9 @@ pub fn instance_id() -> Option<String> {
     parse_instance_id(&std::fs::read_to_string("/.flatpak-info").ok()?)
 }
 
-/// The token file `<settings>/control-key.<instance>`, with `<instance>` the Flatpak instance id
-/// or `local-<port>`.
+/// The token file for this Aha profile and actual bound port. No upstream key lookup.
 pub fn key_path(settings: &Path, port: u16) -> PathBuf {
-    key_path_for(settings, instance_id().as_deref(), port)
-}
-
-fn key_path_for(settings: &Path, instance: Option<&str>, port: u16) -> PathBuf {
-    match instance {
-        Some(id) => settings.join(format!("control-key.{id}")),
-        None => settings.join(format!("control-key.local-{port}")),
-    }
+    settings.join(format!("aha-inkwell-control-{port}.token"))
 }
 
 #[cfg(test)]
@@ -61,7 +53,7 @@ mod tests {
     }
 
     #[test]
-    fn settings_require_explicit_selection_and_cannot_be_rebound() {
+    fn a_chosen_folder_wins_over_the_environment() {
         // This is the only test in the crate that selects a directory. Never skip the precondition.
         assert_eq!(settings_dir(), None);
         let selected = PathBuf::from("/chosen/profile");
@@ -72,13 +64,9 @@ mod tests {
     }
 
     #[test]
-    fn key_file_per_instance() {
-        let dir = Path::new("/settings/wordcraft");
-        assert_eq!(key_path_for(dir, Some("1234"), 7981), dir.join("control-key.1234"));
-        assert_eq!(key_path_for(dir, None, 7981), dir.join("control-key.local-7981"));
-        assert_eq!(key_path_for(dir, None, 7982), dir.join("control-key.local-7982"));
-        if instance_id().is_none() {
-            assert_eq!(key_path(dir, 7981), dir.join("control-key.local-7981"));
-        }
+    fn key_file_is_specific_to_the_aha_profile_and_bound_port() {
+        let dir = Path::new("/settings/com.ahaos.studio.inkwell");
+        assert_eq!(key_path(dir, 7981), dir.join("aha-inkwell-control-7981.token"));
+        assert_eq!(key_path(dir, 7982), dir.join("aha-inkwell-control-7982.token"));
     }
 }
