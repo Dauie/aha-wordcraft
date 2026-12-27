@@ -388,7 +388,10 @@ impl WordApp {
             let new_file = id == "file.saveAs" || opened_name.as_deref() != Some(name.as_str());
             let len = bytes.len();
             // PLAN: assumed `self.host.files()` is the app's `craft::host::Files`.
-            let request = PickRequest::save("document").file_name(name.clone()).save_as(marked_saved && new_file);
+            let mut request = PickRequest::save("document").file_name(name.clone()).save_as(marked_saved && new_file);
+            if marked_saved {
+                request.purpose = format!("{}{}", crate::DOCUMENT_PURPOSE, self.session.document_id());
+            }
             let ticket = self.host.files().save(request, bytes);
             if marked_saved {
                 self.session.dirty = false;

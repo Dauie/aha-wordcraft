@@ -8,6 +8,10 @@
 /// Stable host and theme identity. A Nightly host needs its own profile.
 pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "com.ahaos.studio.inkwell", name: "Aha Inkwell", version: env!("CARGO_PKG_VERSION") };
 
+/// Starts the purpose of a document's own save in the browser; the document's id follows. The page keeps the file chosen
+/// for that purpose, so exported copies, and other documents of the same name, never go into it.
+pub const DOCUMENT_PURPOSE: &str = "document:";
+
 /// An English UI string in the current interface language ([`i18n::t`]).
 #[macro_export]
 macro_rules! tl {

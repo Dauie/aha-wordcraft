@@ -102,13 +102,16 @@ pub fn start() {
 
                     // Files: the browser's pickers and downloads; a host page stores what is saved instead.
                     let browser = Arc::new(BrowserFiles::new(waker(&ctx)));
+                    let files: Arc<dyn Files> = if app_bridge.is_some() {
+                        Arc::new(crate::host::HostedFiles::new(browser))
+                    } else {
+                        Arc::new(crate::kept_files::KeptFiles::new(browser, waker(&ctx)))
+                    };
                     if app_bridge.is_none()
-                        && let Err(e) = guard_unload(dirty.clone(), browser.clone())
+                        && let Err(e) = guard_unload(dirty.clone(), files.clone())
                     {
                         log::error!("no unsaved-changes guard: {e}");
                     }
-                    let files: Arc<dyn Files> =
-                        if app_bridge.is_some() { Arc::new(crate::host::HostedFiles::new(browser.clone())) } else { browser.clone() };
 
                     let host = Arc::new(
                         Host::builder(craft::host::AppInfo { id: env!("AHA_STUDIO_ID"), ..wordcraft_ui_egui::APP })
@@ -489,7 +492,7 @@ fn load_system_fonts(ctx: egui::Context, messages: Rc<RefCell<Vec<String>>>, pre
 
 /// Closing, reloading or leaving the tab with unsaved changes asks first. Browsers show their own
 /// confirmation (a page can only ask for it), so there is no Save button: Cancel, then File › Save.
-fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<BrowserFiles>) -> Result<(), String> {
+fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<dyn Files>) -> Result<(), String> {
     let window = web_sys::window().ok_or("no window")?;
     let on_unload = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(move |e: web_sys::BeforeUnloadEvent| {
         // A save still in the browser's picker hasn't written anything yet.

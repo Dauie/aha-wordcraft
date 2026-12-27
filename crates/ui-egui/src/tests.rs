@@ -3129,6 +3129,29 @@ impl WebSaves {
     }
 }
 
+/// The page keeps the file chosen for a document under the request's purpose: Save goes back into it, and neither a
+/// copy nor another document of the same name does.
+#[test]
+fn web_save_goes_back_into_the_documents_own_file_only() {
+    let (mut a, saves) = web_picker_app();
+    let mut save = |a: &mut WordApp, command: &str, params: serde_json::Value| {
+        a.run("text.insert", json!({"text": UNSAVED})).unwrap();
+        a.run(command, params).unwrap();
+        saves.finish(saves.last(), Ended::Saved);
+        a.settle_saves();
+        saves.0.requests().last().cloned().unwrap()
+    };
+    let first = save(&mut a, "file.save", json!({}));
+    assert!(first.save_as && first.purpose.starts_with(crate::DOCUMENT_PURPOSE));
+    let second = save(&mut a, "file.save", json!({}));
+    assert_eq!((second.purpose, second.file_name.as_deref(), second.save_as), (first.purpose.clone(), Some("novel.docx"), false));
+    let copy = save(&mut a, "file.save", json!({"path": "copy.docx", "copy": true}));
+    assert!(!copy.purpose.starts_with(crate::DOCUMENT_PURPOSE), "a copy asks for a file of its own");
+    a.session.set_document(wordcraft_engine::doc::Document::new());
+    let other = save(&mut a, "file.save", json!({"path": "novel.docx"}));
+    assert_ne!(other.purpose, first.purpose, "another document of the same name");
+}
+
 /// #1315: Save in the prompt before Close waits for the picker: Close runs only once the file
 /// is written and closed.
 #[test]
