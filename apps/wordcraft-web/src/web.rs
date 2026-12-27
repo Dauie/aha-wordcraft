@@ -233,7 +233,7 @@ impl eframe::App for WebShell {
 
     /// Takes the browser's dropped files once per frame, before any pass, and spawns asynchronous
     /// byte reads into the intake (browsers can't read them synchronously); then hands the runtime's
-    /// output to the app and gives the coming passes the app's input.
+    /// output to the app, gives the coming passes the app's input and hands over the keys.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         for f in std::mem::take(&mut raw.dropped_files) {
             let sender = self.sender.clone();
@@ -249,6 +249,7 @@ impl eframe::App for WebShell {
             });
         }
         embed::before_input(ctx, |out| self.app.frame_input(out));
+        self.app.hand_over_keys(ctx, raw);
     }
 
     /// Draws the app.

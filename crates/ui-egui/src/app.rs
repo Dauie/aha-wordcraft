@@ -1,3 +1,4 @@
+use super::keystrokes::Place;
 use super::services::Services;
 use super::state::{AutoSaveBlock, PromptSave, keeps_everything};
 use super::{
@@ -194,6 +195,7 @@ impl WordApp {
             edits,
             edits_gesture,
             keytips_active,
+            keystrokes: Default::default(),
             options_state,
             print,
             shape_variation,
@@ -308,6 +310,14 @@ impl WordApp {
         }
         let commands: CommandInput = self.command_input();
         FrameInput::new(self.root_env()).commands(commands).host(self.host.clone())
+    }
+
+    /// After [`frame_input`](Self::frame_input), in a browser's `raw_input_hook`: leaves in `raw` the keys that belong
+    /// together and keeps the rest for the next frames, so fast typing loses none in a slow frame. The page types into
+    /// its own editor, which egui does not know as a field.
+    pub fn hand_over_keys(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let place = if self.canvas.focused(ctx) { Place::Field } else { Place::of(ctx) };
+        self.keystrokes.hand_over(ctx, raw, place);
     }
 
     /// Start-up with no document to open (#766): show File › Home (Blank document, the templates

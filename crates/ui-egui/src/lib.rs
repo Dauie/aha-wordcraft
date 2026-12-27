@@ -42,6 +42,7 @@ pub mod i18n;
 pub mod icons;
 pub mod ink;
 pub mod keys;
+pub mod keystrokes;
 pub mod keytips;
 pub(crate) mod language_packs;
 mod local_time;
@@ -615,6 +616,8 @@ pub struct WordApp {
     pub(crate) md_source_visit: u64,
     /// Keytips are showing (set from the keytips' output each pass).
     pub(crate) keytips_active: bool,
+    /// Keys of a slow frame that wait for the next ones ([`WordApp::hand_over_keys`]).
+    keystrokes: keystrokes::Keystrokes,
     /// The dialogs this window has open.
     pub dialog_host: craft::ui::dialog::DialogHost,
     /// What the window's dialogs ask of the app, by dialog.
@@ -655,6 +658,8 @@ pub(crate) fn rust_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     files
 }
 
+#[cfg(test)]
+mod fast_typing_tests;
 #[cfg(test)]
 mod file_browser;
 #[cfg(test)]
