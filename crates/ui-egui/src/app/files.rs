@@ -534,9 +534,13 @@ impl WordApp {
                         let now = save_state(s);
                         if save.rev.0 == now.0 && (save.rev == now || !covered.contains(&now)) && SaveStamp::capture(s) == stamped {
                             before.apply(s);
-                            // Markdown Source can be newer without changing the text revision.
-                            s.dirty = save.dirty_before || source_pending(s) || save.rev != now;
-                            undone = true;
+                            // A lossy save only staged metadata. Its old dirty flag may reflect
+                            // an earlier full save that subsequently failed.
+                            if save.marked_saved {
+                                // Markdown Source can be newer without changing the text revision.
+                                s.dirty = save.dirty_before || source_pending(s) || save.rev != now;
+                                undone = true;
+                            }
                         }
                     });
                 }

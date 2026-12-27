@@ -3256,6 +3256,36 @@ fn web_cancel_and_failure_restore_save_stamps_on_a_parked_document() {
 }
 
 #[test]
+fn web_lossy_cancel_does_not_hide_an_earlier_full_save_failure() {
+    for park in [false, true] {
+        let (mut a, saves, outcomes) = retained_picker_app();
+        let first = a.session.document_id();
+        let before = crate::SaveStamp::capture(&a.session);
+        assert!(a.session.dirty);
+        a.run("file.save", json!({})).unwrap();
+        let docx = saves.last();
+        assert!(!a.session.dirty, "the first save provisionally clears dirty");
+        a.run("file.saveAs", json!({"path": "novel.txt"})).unwrap();
+        let txt = saves.last();
+        assert_ne!(docx, txt);
+        if park {
+            a.run("file.new", json!({})).unwrap();
+            assert_ne!(a.session.document_id(), first);
+        }
+        finish_retained(&saves, &outcomes, docx, Ended::Failed("disk full".into()), None);
+        a.settle_saves();
+        assert!(a.session.document_dirty(first));
+        finish_retained(&saves, &outcomes, txt, Ended::Cancelled, None);
+        a.settle_saves();
+        if park {
+            a.show_document(first).unwrap();
+        }
+        assert!(a.session.dirty, "the lossy save must not clear the failure of the full save (parked: {park})");
+        assert!(crate::SaveStamp::capture(&a.session) == before, "both uncommitted stamps roll back");
+    }
+}
+
+#[test]
 fn web_quit_waits_for_a_picked_copy_that_could_replace_its_own_file() {
     let (mut a, saves, outcomes) = retained_picker_app();
     let owner = a.session.document_id();

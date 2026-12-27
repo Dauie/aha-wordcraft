@@ -312,10 +312,8 @@ impl WordApp {
             // Like a failed native save, a failed serialization or delivery keeps the save stamps.
             // A Save while an earlier one of the same text is still unanswered finds the document
             // marked saved by that one: if both fail, it is as unsaved as before the first.
-            // An export is a copy, and so is a save in a format that doesn't keep everything (a
-            // page image, plain text): the document itself still has unsaved changes. So only a
-            // save that will itself be marked saved carries the in-flight flag over; a lossy one
-            // puts back the flag it saw.
+            // Only a full save changes the dirty flag, so only it carries over the flag from
+            // earlier pending saves. A lossy save may roll back stamps, but not the dirty flag.
             let marked_saved = matches!(id, "file.save" | "file.saveAs") && !as_copy && keeps_everything(&name);
             let dirty_before = self.session.dirty
                 || (marked_saved
