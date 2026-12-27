@@ -8,9 +8,6 @@ use super::{
 };
 use crate::{colors, paste_picture};
 
-/// The document's own save stamps: zoom, last-modified-by, created, modified and revision.
-type SaveStamps = (Option<wordcraft_doc::Zoom>, String, String, String, u32);
-
 impl WordApp {
     /// Runs a command from a pointer gesture without automatically scrolling to the caret.
     /// Table and ruler gestures and picture or shape selection use this when the pointer
@@ -202,21 +199,6 @@ impl WordApp {
         Ok(true)
     }
 
-    /// A copy (File › Export, #6131) writes its bytes with fresh save stamps; the document's own
-    /// are then put back, so its next Save still goes to the original file.
-    fn restore_copy_stamps(&mut self, as_copy: bool, stamps: &SaveStamps) {
-        if as_copy {
-            let (zoom, by, created, modified, revision) = stamps;
-            (
-                self.session.doc.settings.zoom,
-                self.session.doc.core.last_modified_by,
-                self.session.doc.core.created,
-                self.session.doc.core.modified,
-                self.session.doc.core.revision,
-            ) = (*zoom, by.clone(), created.clone(), modified.clone(), *revision);
-        }
-    }
-
     /// Run a command for a script or an agent (control channel, MCP bridge): never asks first.
     /// UI-level commands (`ui.*`) are handled here, the rest by the engine.
     pub fn execute(&mut self, id: &str, params: Value) -> Result<Value, String> {
@@ -340,13 +322,7 @@ impl WordApp {
                     && self.saves_in_flight.iter().any(|s| {
                         s.marked_saved && s.document == self.session.document_id() && s.rev == crate::save_state(&self.session) && s.dirty_before
                     }));
-            let before_stamp = (
-                self.session.doc.settings.zoom,
-                self.session.doc.core.last_modified_by.clone(),
-                self.session.doc.core.created.clone(),
-                self.session.doc.core.modified.clone(),
-                self.session.doc.core.revision,
-            );
+            let before_stamp = crate::SaveStamp::capture(&self.session);
             // A save is a save, download or not: advance the revision and modified stamp (#262).
             // A copy carries fresh stamps too, but the document's own are put back after.
             if matches!(id, "file.save" | "file.saveAs") {
@@ -359,31 +335,18 @@ impl WordApp {
             let bytes = match wordcraft_engine::io::save_bytes_with(&name, &self.session.doc, password, &opts) {
                 Ok(bytes) => bytes,
                 Err(error) => {
-                    (
-                        self.session.doc.settings.zoom,
-                        self.session.doc.core.last_modified_by,
-                        self.session.doc.core.created,
-                        self.session.doc.core.modified,
-                        self.session.doc.core.revision,
-                    ) = before_stamp;
+                    before_stamp.apply(&mut self.session);
                     return Err(error);
                 }
             };
-            self.restore_copy_stamps(as_copy, &before_stamp);
-            // The ticket's answer may be a failure: what the save stamped is put back then (`settle_saves`).
-            // A copy already restored its stamps above, so settling it leaves the document's own stamps alone.
-            let undo_stamp: Option<Box<dyn FnOnce(&mut wordcraft_engine::Session)>> =
-                (matches!(id, "file.save" | "file.saveAs") && !as_copy).then(|| {
-                    Box::new(move |session: &mut wordcraft_engine::Session| {
-                        (
-                            session.doc.settings.zoom,
-                            session.doc.core.last_modified_by,
-                            session.doc.core.created,
-                            session.doc.core.modified,
-                            session.doc.core.revision,
-                        ) = before_stamp;
-                    }) as Box<dyn FnOnce(&mut wordcraft_engine::Session)>
-                });
+            let undo_stamp = if as_copy {
+                before_stamp.apply(&mut self.session);
+                None
+            } else if matches!(id, "file.save" | "file.saveAs") {
+                Some((before_stamp, crate::SaveStamp::capture(&self.session)))
+            } else {
+                None
+            };
             // Save As tells the host page the document is now this file, which it only is when the
             // save marks it saved. A Save under a name the page never sent (an untitled document,
             // an imported .doc saved as .docx) is a new file too, never an overwrite.

@@ -199,6 +199,9 @@ impl WordApp {
             ctx: _,
             read_aloud_error: _,
             saves_in_flight: _,
+            browser_save_suggestions: _,
+            // Keys in a slow frame belong to the input pass, not a saved window view.
+            keystrokes: _,
             recovery_seen: _,
             no_document: _,
             windows: _,

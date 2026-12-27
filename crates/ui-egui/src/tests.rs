@@ -3214,6 +3214,48 @@ fn web_failed_save_cannot_restore_a_file_replaced_by_another_document() {
 }
 
 #[test]
+fn web_quit_asks_about_the_clean_file_replaced_by_the_save_in_its_prompt() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let first = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, None);
+    a.settle_saves();
+    a.run("file.new", json!({})).unwrap();
+    let second = a.session.document_id();
+    assert_ne!(second, first);
+    a.run("text.insert", json!({"text": "Save this while quitting"})).unwrap();
+    assert_eq!(a.ask_before_quit()["quit"], false);
+    a.run("ui.saveChanges", json!({"answer": "save"})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, Some(first));
+    a.settle_saves();
+    assert!(!a.quit_requested, "the Quit guard must revisit the new unsaved owner");
+    assert_eq!(a.session.document_id(), first);
+    assert_eq!(prompt(&a), Some("saveChanges"));
+    assert!(!a.session.document_dirty(second));
+    a.run("ui.saveChanges", json!({"answer": "dontSave"})).unwrap();
+    assert!(a.quit_requested, "the discarded document is not asked about again");
+}
+
+#[test]
+fn web_cancel_and_failure_restore_save_stamps_on_a_parked_document() {
+    for result in [Ended::Cancelled, Ended::Failed("disk full".into())] {
+        let (mut a, saves, outcomes) = retained_picker_app();
+        let first = a.session.document_id();
+        let before = crate::SaveStamp::capture(&a.session);
+        a.run("file.saveAs", json!({"path": "copy.docx"})).unwrap();
+        let ticket = saves.last();
+        assert!(crate::SaveStamp::capture(&a.session) != before);
+        a.run("file.new", json!({})).unwrap();
+        assert_ne!(a.session.document_id(), first);
+        finish_retained(&saves, &outcomes, ticket, result, None);
+        a.settle_saves();
+        a.show_document(first).unwrap();
+        assert!(crate::SaveStamp::capture(&a.session) == before, "failing a picker cannot change an inactive document's save metadata");
+        assert!(a.session.dirty);
+    }
+}
+
+#[test]
 fn web_quit_waits_for_a_picked_copy_that_could_replace_its_own_file() {
     let (mut a, saves, outcomes) = retained_picker_app();
     let owner = a.session.document_id();

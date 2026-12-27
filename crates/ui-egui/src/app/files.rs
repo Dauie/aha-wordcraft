@@ -4,7 +4,7 @@ use craft::quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
 use craft::ui::dialog::{DialogId, DialogResult, HostedUnsavedChangesDialog, UnsavedChangesDialog};
 use craft::ui::shell::embed::CloseDecision;
 
-use crate::{SaveState, save_state};
+use crate::{SaveStamp, SaveState, save_state};
 
 use super::{AutoSaveBlock, PromptSave, Session, Value, WordApp, file_dialogs, i18n, json, keeps_everything, panes, printing};
 
@@ -25,6 +25,8 @@ pub(crate) struct Closing {
     pub prompt: Option<DialogId>,
     /// Recheck the close from the start once no pending save can change which files are current.
     waiting_for_browser_writes: bool,
+    /// Quit closes discarded documents immediately, except the last which stays until exit.
+    last_discarded_for_quit: Option<u64>,
 }
 
 impl WordApp {
@@ -65,6 +67,7 @@ impl WordApp {
         self.closing = Some(Closing {
             guard, then, params, prompt: None, window: self.windows.shown(), document: self.session.document_id(),
             waiting_for_browser_writes: false,
+            last_discarded_for_quit: None,
         });
         self.drive_guard(step, None)
     }
@@ -189,6 +192,9 @@ impl WordApp {
             let _ = self.show_guard_document(doc);
             if self.session.documents().len() <= 1 {
                 self.session.discard_recovery_copy();
+                if let Some(closing) = self.closing.as_mut() {
+                    closing.last_discarded_for_quit = Some(doc);
+                }
             } else {
                 let _ = self.session.close_document(doc);
             }
@@ -206,13 +212,27 @@ impl WordApp {
     fn finish_closing(&mut self) -> Result<Value, String> {
         let Some(closing) = self.closing.take() else { return Ok(json!({"done": false})) };
         if closing.guard.scope() == CloseScope::Quit {
-            self.quit_requested = true;
-            return Ok(json!({"quit": true}));
+            return self.recheck_quit(closing);
         }
         if !self.activate_close_owner(closing.window, closing.document) {
             return Err("the document the prompt asked about has been replaced".into());
         }
         self.execute_held_back(&closing.then, closing.params).map(|r| json!({"done": true, "result": r}))
+    }
+
+    /// A save for Quit can replace a different workbook that was clean when Quit began.
+    fn recheck_quit(&mut self, mut closing: Closing) -> Result<Value, String> {
+        let newly_unsaved: Vec<_> = self.unsaved_documents().into_iter().filter(|id| Some(*id) != closing.last_discarded_for_quit).collect();
+        if newly_unsaved.is_empty() {
+            self.quit_requested = true;
+            return Ok(json!({"quit": true}));
+        }
+        self.quit_requested = false;
+        closing.waiting_for_browser_writes = false;
+        closing.guard = CloseGuard::new(CloseScope::Quit, newly_unsaved);
+        let step = closing.guard.current().copied().map_or(GuardStep::Finished, GuardStep::Ask);
+        self.closing = Some(closing);
+        self.drive_guard(step, None)
     }
 
     /// Activate the recorded owner, never an arbitrary view of the same document.
@@ -392,7 +412,9 @@ impl WordApp {
         }
         let Some(closing) = self.closing.take() else { return };
         if closing.guard.scope() == CloseScope::Quit {
-            self.ask_before_quit();
+            if let Err(error) = self.recheck_quit(closing) {
+                self.status(error);
+            }
         } else if self.activate_close_owner(closing.window, closing.document)
             && let Err(error) = self.run(&closing.then, closing.params)
         {
@@ -499,15 +521,25 @@ impl WordApp {
             let mut undone = false;
             let now = save_state(&self.session);
             if !matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_))
-                && save.document == current
-                && save.rev.0 == now.0
-                && (save.rev == now || !covered.contains(&now))
-                && let Some(undo) = save.undo_stamp.take()
+                && let Some((before, stamped)) = save.undo_stamp.take()
             {
-                undo(&mut self.session);
-                // Text typed in Markdown Source since sets `dirty` without a new revision: it isn't saved.
-                self.session.dirty = save.dirty_before || source_pending(&self.session) || save.rev != now;
-                undone = true;
+                // A newer pending save stamped on top of this one. Preserve its in-memory stamp
+                // and let it roll all the way back if it also fails.
+                if let Some(next) = self.saves_in_flight.iter_mut().filter(|s| s.document == save.document && s.ticket.0 > ticket.0)
+                    .filter_map(|s| s.undo_stamp.as_mut()).find(|(prior, _)| *prior == stamped)
+                {
+                    next.0 = before;
+                } else {
+                    self.on_document(save.document, |s| {
+                        let now = save_state(s);
+                        if save.rev.0 == now.0 && (save.rev == now || !covered.contains(&now)) && SaveStamp::capture(s) == stamped {
+                            before.apply(s);
+                            // Markdown Source can be newer without changing the text revision.
+                            s.dirty = save.dirty_before || source_pending(s) || save.rev != now;
+                            undone = true;
+                        }
+                    });
+                }
             }
             // A download the browser accepted is a finished save too: the page holds no file of it.
             if matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_)) {
@@ -519,10 +551,12 @@ impl WordApp {
                     }
                     // An earlier save of other text that fails later finds this text written.
                     for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document) {
+                        other.written_rev = Some(save.rev);
                         if other.rev == save.rev {
                             other.dirty_before = false;
-                        } else {
-                            other.written_rev = Some(save.rev);
+                        }
+                        if other.ticket.0 < ticket.0 {
+                            other.undo_stamp = None;
                         }
                     }
                     // An earlier save of the same text that failed put `dirty` back: this one wrote it.
@@ -556,7 +590,7 @@ impl WordApp {
                     if !undone && !covered.contains(&now) {
                         self.session.dirty = true;
                     }
-                } else {
+                } else if !undone {
                     // Another document is shown: the one saved is unsaved again where it waits, as it
                     // was before the save when nothing changed since (a later save that wrote the same
                     // text cleared `dirty_before`).

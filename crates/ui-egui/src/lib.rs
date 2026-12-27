@@ -135,6 +135,22 @@ fn save_state(s: &Session) -> SaveState {
     (s.rev(), s.password_rev())
 }
 
+/// Metadata staged for serialization; compare the exact stamp before putting it back.
+#[derive(PartialEq, Eq)]
+struct SaveStamp(Option<wordcraft_engine::doc::Zoom>, String, String, String, u32);
+
+impl SaveStamp {
+    fn capture(s: &Session) -> Self {
+        let core = &s.doc.core;
+        Self(s.doc.settings.zoom, core.last_modified_by.clone(), core.created.clone(), core.modified.clone(), core.revision)
+    }
+
+    fn apply(self, s: &mut Session) {
+        (s.doc.settings.zoom, s.doc.core.last_modified_by, s.doc.core.created, s.doc.core.modified, s.doc.core.revision) =
+            (self.0, self.1, self.2, self.3, self.4);
+    }
+}
+
 /// A save the browser's picker hasn't finished.
 struct SaveInFlight {
     ticket: craft::host::PickId,
@@ -160,7 +176,7 @@ struct SaveInFlight {
     written_rev: Option<SaveState>,
     /// Puts back what a Save stamped (zoom, author, dates, revision), with `dirty_before`, when the
     /// save doesn't reach its destination and nothing was edited since. `None` for an export.
-    undo_stamp: Option<Box<dyn FnOnce(&mut wordcraft_engine::Session)>>,
+    undo_stamp: Option<(SaveStamp, SaveStamp)>,
     /// An embedded object's file going out as a download (#8823), not the document: closing the
     /// document never waits on it.
     embedded_file: bool,
