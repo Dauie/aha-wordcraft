@@ -90,3 +90,23 @@ fn lines_typed_at_once_keep_every_letter() {
     assert_eq!(paused.split_whitespace().collect::<Vec<_>>(), ["one", "two", "three"]);
     assert_eq!(at_once, paused);
 }
+
+#[test]
+fn end_tab_and_return_reach_the_page_in_their_input_frames() {
+    use wordcraft_doc::Pos;
+
+    let mut page = Page::new();
+    page.give(&[letters("abcdef")], false);
+    let caret = page.app.session.layout().caret(&Pos::body(0, 1)).expect("first line caret");
+    let at = crate::canvas::page_to_screen(&mut page.app, caret.page, caret.x, caret.top + caret.height / 2.0).expect("first line is visible");
+    let mut events = vec![Event::PointerMoved(at)];
+    events.extend([true, false].map(|pressed| Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE }));
+    events.extend(stroke(Key::End, Modifiers::NONE));
+    page.frame(events);
+    assert_eq!(page.app.session.sel.focus, Pos::body(0, 6), "End moves the caret past the whole line, not to the clicked character");
+    page.frame(stroke(Key::Tab, Modifiers::NONE));
+    assert!(page.app.canvas.focused(&page.ctx));
+    assert_eq!(page.text(), "abcdef\t", "one standalone Tab is typed immediately");
+    page.frame(stroke(Key::Enter, Modifiers::NONE));
+    assert_eq!(page.app.session.sel.focus, Pos::body(1, 0), "Return starts exactly one new paragraph immediately");
+}
