@@ -178,6 +178,8 @@ impl WordApp {
             // The control channel's screenshots and input go to the active window, whichever it is.
             control: _,
             #[cfg(not(target_arch = "wasm32"))]
+                explicit_control_port: _,
+            #[cfg(not(target_arch = "wasm32"))]
                 agents: _,
             pass_roots: _,
             capture_token: _,
