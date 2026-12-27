@@ -17,16 +17,21 @@ pub(crate) fn id() -> &'static str {
     if nightly() { NIGHTLY } else { STABLE }
 }
 
-fn refuse(reason: &'static str) -> ! {
+fn report_refusal(reason: &'static str) -> &'static str {
     use std::io::Write as _;
     let title = if nightly() { "Aha Inkwell Nightly" } else { "Aha Inkwell" };
     let _ = writeln!(std::io::stderr(), "{title}: {reason}");
+    title
+}
+
+fn refuse(reason: &'static str) -> ! {
+    let _title = report_refusal(reason);
     // Never block on an AppKit modal before the event loop. Headless launches use stderr.
     #[cfg(any(target_os = "linux", windows))]
     if (cfg!(windows) || ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty())))
         && crate::process_identity::initialize(id()).is_ok()
     {
-        let _ = rfd::MessageDialog::new().set_title(title).set_description(reason)
+        let _ = rfd::MessageDialog::new().set_title(_title).set_description(reason)
             .set_level(rfd::MessageLevel::Error).set_buttons(rfd::MessageButtons::Ok).show();
     }
     std::process::exit(2)
@@ -57,7 +62,9 @@ pub(crate) fn guard() {
         refuse("Remove the launcher, portable, control or profile arguments. This edition selects its own settings.");
     }
     if inherited(|key| std::env::var_os(key).is_some()) {
-        refuse("Unset inherited control, configuration or profile variables before opening this edition.");
+        // Inherited authority is rejected before startup, including unattended --version on Windows.
+        report_refusal("Unset inherited control, configuration or profile variables before opening this edition.");
+        std::process::exit(2);
     }
 }
 

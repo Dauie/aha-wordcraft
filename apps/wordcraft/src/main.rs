@@ -963,8 +963,8 @@ fn main() -> eframe::Result {
             control_server::start(&Default::default(), port, WindowHost::of(&ctx), Some(studio_profile::root()))
         });
         let listening = if let Some((rx, server)) = control {
-            app = app.with_control(craft::automation::control::ControlChannel::new(rx));
             let port = server.port();
+            app = app.with_explicit_control(craft::automation::control::ControlChannel::new(rx), port);
             app.status_long(format!("Local control is listening on 127.0.0.1:{port}"));
             complain(format_args!("Aha Inkwell: local control listening on 127.0.0.1:{port}"));
             Some(server)

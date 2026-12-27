@@ -151,6 +151,19 @@ fn launcher_switch_and_saved_consent_do_not_open_an_mcp_window() {
 }
 
 #[test]
+fn headless_ui_inspect_names_the_explicit_stable_connection() {
+    let folders = Folders::new("ui-inspect");
+    let roots = ["--automation-read-root".into(), s(&folders.0), "--automation-write-root".into(), s(&folders.0)];
+    let out = mcp(&roots, &[tool(3, "ui_inspect", json!({}))]);
+    assert!(out.status.success(), "{out:?}");
+    let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(reply["result"]["isError"], true, "{reply}");
+    let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("aha-inkwell --control PORT") && text.contains("aha-inkwell-cli mcp --connect PORT"), "{text}");
+    assert!(!text.contains("Launcher"), "{text}");
+}
+
+#[test]
 fn headless_mcp_uses_only_the_aha_custom_dictionary_within_its_roots() {
     let folders = Folders::new("dictionary");
     let profile = folders.0.join("in");

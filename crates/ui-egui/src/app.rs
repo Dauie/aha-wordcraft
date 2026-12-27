@@ -129,6 +129,8 @@ impl WordApp {
             packs_rt: Default::default(),
             control: None,
             #[cfg(not(target_arch = "wasm32"))]
+            explicit_control_port: None,
+            #[cfg(not(target_arch = "wasm32"))]
             agents: None,
             pass_roots: None,
             capture_token: 0,

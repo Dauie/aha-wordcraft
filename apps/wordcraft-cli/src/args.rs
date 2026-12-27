@@ -297,7 +297,7 @@ pub(crate) struct McpArgs {
     #[arg(long, value_name = "NAME")]
     pub(crate) author: Option<String>,
     /// Connect to an explicitly started local Stable window, as PORT or 127.0.0.1:PORT
-    #[arg(long, value_name = "PORT|HOST:PORT")]
+    #[arg(long, value_name = "PORT|HOST:PORT", value_parser = clap::builder::NonEmptyStringValueParser::new())]
     pub(crate) connect: Option<String>,
 }
 

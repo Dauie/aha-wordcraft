@@ -14,6 +14,13 @@ impl WordApp {
         self
     }
 
+    /// Install a bound desktop --control channel without consulting agent settings or a launcher.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn with_explicit_control(mut self, channel: ControlChannel, bound_port: u16) -> Self {
+        self.explicit_control_port = Some(bound_port);
+        self.with_control(channel)
+    }
+
     /// The active document as a screenshot sees it: its generation changes on every switch.
     fn capture_document(&self) -> Option<DocumentId> {
         Some(DocumentId::new(self.session.document_id(), self.session.rev()))

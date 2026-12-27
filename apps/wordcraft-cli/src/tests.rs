@@ -198,6 +198,15 @@ fn mcp_needs_both_roots_and_refuses_connect() {
     assert_eq!(code, 1);
     assert!(err.starts_with("error: mcp: cannot open the automation read root"), "{err}");
     for args in [
+        &["mcp", "--connect=", "--author", "Claude"][..],
+        &["mcp", "--connect", "--author", "Claude"],
+    ] {
+        let (code, err) = run(args);
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(err.contains("--connect") && err.contains("value"), "{args:?}: {err}");
+        assert!(!err.contains("cannot be combined"), "{args:?}: {err}");
+    }
+    for args in [
         vec!["mcp", "--headless", "--connect", "127.0.0.1:9"],
         vec!["mcp", "--connect=127.0.0.1:9", "--author", "Claude"],
         vec!["mcp", "--connect", "127.0.0.1:9", &read, &write],

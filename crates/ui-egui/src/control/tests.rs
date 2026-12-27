@@ -412,6 +412,20 @@ fn every_method_the_protocol_doc_lists_is_answered() {
     assert!(matches!(control::handle(&mut app(), &ctx, &req), Reply::AfterInput));
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn inspect_reports_the_bound_control_port_for_an_explicit_start() {
+    let ctx = installed();
+    let mut ordinary = app();
+    assert!(call(&mut ordinary, &ctx, "ui.inspect", json!({}))["result"]["agentLink"].is_null());
+    let (_tx, rx) = std::sync::mpsc::channel();
+    let mut explicit = app().with_explicit_control(ControlChannel::new(rx), 7981);
+    let result = call(&mut explicit, &ctx, "ui.inspect", json!({}));
+    assert_eq!(result["result"]["agentLink"], json!({
+        "port": 7981, "launchFlags": true, "error": null, "mcpFlag": false, "launcher": false,
+    }));
+}
+
 /// #8421: `ui.inspect` lists recent documents as full paths that `file.open` can open, not the
 /// `~/...` form the preferences file keeps.
 #[test]

@@ -506,6 +506,9 @@ pub struct WordApp {
     pub(crate) packs_rt: language_packs::Runtime,
     /// The control channel's requests and replies, once a host started it.
     pub(crate) control: Option<craft::automation::control::ControlChannel>,
+    /// The bound desktop --control port, for ui.inspect only. Not agent consent or settings.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) explicit_control_port: Option<u16>,
     /// Last document selection this window published to the primary selection (#6473), so it is
     /// not republished every frame. Per window, as each window has its own caret: one shared
     /// record would be replaced by another window's pass and publish again.
