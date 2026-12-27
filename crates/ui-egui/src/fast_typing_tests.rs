@@ -93,7 +93,8 @@ fn lines_typed_at_once_keep_every_letter() {
         page.give(&[letters("one"), enter(), letters("two"), enter(), letters("three")], together);
         page.text()
     });
-    assert_eq!(paused.split_whitespace().collect::<Vec<_>>(), ["one", "two", "three"]);
+    // AutoCorrect capitalizes the preceding paragraph when Return commits it.
+    assert_eq!(paused.split_whitespace().collect::<Vec<_>>(), ["One", "Two", "three"]);
     assert_eq!(at_once, paused);
 }
 
