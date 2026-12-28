@@ -31,12 +31,12 @@ use crate::backend::{Backend, Remote};
 pub use craft::automation::agents::WhenAppClosed;
 pub use craft::control::agents::AgentFolders;
 
-/// The id the ArtCraft Launcher's app list names WordCraft by (its catalog id).
-pub const LAUNCHER_APP_ID: &str = "wordcraft";
+/// Aha Inkwell does not accept the upstream launcher's consent.
+pub const LAUNCHER_APP_ID: &str = "com.ahaos.studio.inkwell.disabled";
 /// The app's name in messages and in its default agent folder.
-pub const APP_NAME: &str = "WordCraft";
+pub const APP_NAME: &str = "Aha Inkwell";
 /// The desktop app's file name beside the CLI (without `.exe`).
-const APP_EXE: &str = "wordcraft";
+const APP_EXE: &str = "aha-inkwell";
 
 /// The part of the app's saved settings `mcp` reads: File › Options › Agents, the `integrations`
 /// section of `config.toml`, read as the app's settings store reads it.

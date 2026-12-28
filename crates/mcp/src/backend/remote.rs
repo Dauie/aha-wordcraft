@@ -22,12 +22,12 @@ struct Token {
 /// Looks up the control token for an address (`HOST:PORT`).
 type TokenFinder = Box<dyn Fn(&str) -> Result<Token, Connect> + Send>;
 
-/// The environment variable names of the control channel (`WORDCRAFT_CONTROL_TOKEN`, …).
+/// The environment variable names of the control channel (`AHA_INKWELL_CONTROL_TOKEN`, …).
 fn env_names() -> EnvNames {
-    EnvNames::for_app("WORDCRAFT")
+    EnvNames::for_app("AHA_INKWELL")
 }
 
-/// The control token: `env` (`WORDCRAFT_CONTROL_TOKEN`) when set and not empty, else the app's
+/// The control token: `env` (`AHA_INKWELL_CONTROL_TOKEN`) when set and not empty, else the app's
 /// token file for `port` in `settings`. The error says where it looked. A missing token file means
 /// the app has not started (it writes the file before it serves, and removes it on exit), so it
 /// reads as unreachable and a lazy bridge keeps retrying (#4078).
@@ -145,6 +145,17 @@ impl Remote {
     /// Connect to `addr` (`127.0.0.1:7981`), failing fast when nothing is listening.
     pub fn connect(addr: &str) -> std::io::Result<Self> {
         Self::connect_with(addr, Box::new(find_token))
+    }
+
+    /// Authenticate an explicitly named loopback port against its Aha profile file, not the
+    /// environment. Prove the listener holds the token before sending it any token-derived data.
+    pub fn connect_profile(port: u16, profile: &Path) -> std::io::Result<Self> {
+        let path = wordcraft_control_key::key_path(profile, port);
+        let token = client_token(None, Some(&path), &FlagNames::default(), &env_names())
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
+        let mut remote = Self::window(&format!("127.0.0.1:{port}"), token);
+        remote.reconnect().map_err(|e| std::io::Error::other(remote.connect_error(e, false)))?;
+        Ok(remote)
     }
 
     fn connect_with(addr: &str, find_token: TokenFinder) -> std::io::Result<Self> {
@@ -353,7 +364,7 @@ mod tests {
         let Connect::Unreachable(e) = lookup_token(None, Some(&dir), Some(7981)).unwrap_err() else {
             panic!("a missing token file must read as unreachable");
         };
-        assert!(e.contains("WORDCRAFT_CONTROL_TOKEN") && e.contains(&path.display().to_string()), "{e}");
+        assert!(e.contains("AHA_INKWELL_CONTROL_TOKEN") && e.contains(&path.display().to_string()), "{e}");
         // The token file, trimmed; an empty variable does not count.
         write_token_file(&path, format!("  {}\n", tok('a')));
         let file = Token { value: tok('a'), from_file: true };

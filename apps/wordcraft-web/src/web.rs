@@ -102,13 +102,17 @@ pub fn start() {
 
                     // Files: the browser's pickers and downloads; a host page stores what is saved instead.
                     let browser = Arc::new(BrowserFiles::new(waker(&ctx)));
+                    let kept = app_bridge.is_none().then(|| Arc::new(crate::kept_files::KeptFiles::new(browser.clone(), waker(&ctx))));
+                    let files: Arc<dyn Files> = if let Some(kept) = &kept {
+                        kept.clone()
+                    } else {
+                        Arc::new(crate::host::HostedFiles::new(browser))
+                    };
                     if app_bridge.is_none()
-                        && let Err(e) = guard_unload(dirty.clone(), browser.clone())
+                        && let Err(e) = guard_unload(dirty.clone(), files.clone())
                     {
                         log::error!("no unsaved-changes guard: {e}");
                     }
-                    let files: Arc<dyn Files> =
-                        if app_bridge.is_some() { Arc::new(crate::host::HostedFiles::new(browser.clone())) } else { browser.clone() };
 
                     let host = Arc::new(
                         Host::builder(craft::host::AppInfo { id: env!("AHA_STUDIO_ID"), ..wordcraft_ui_egui::APP })
@@ -130,6 +134,9 @@ pub fn start() {
                     session.normal_store = Some(std::sync::Arc::new(NormalStore));
                     let messages = Rc::new(RefCell::new(Vec::new()));
                     let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
+                    if let Some(kept) = kept {
+                        services.take_browser_saves = Some(Box::new(move || kept.take_completed()));
+                    }
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());
                     }
@@ -230,7 +237,7 @@ impl eframe::App for WebShell {
 
     /// Takes the browser's dropped files once per frame, before any pass, and spawns asynchronous
     /// byte reads into the intake (browsers can't read them synchronously); then hands the runtime's
-    /// output to the app and gives the coming passes the app's input.
+    /// output to the app, gives the coming passes the app's input and hands over the keys.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         for f in std::mem::take(&mut raw.dropped_files) {
             let sender = self.sender.clone();
@@ -246,6 +253,7 @@ impl eframe::App for WebShell {
             });
         }
         embed::before_input(ctx, |out| self.app.frame_input(out));
+        self.app.hand_over_keys(ctx, raw);
     }
 
     /// Draws the app.
@@ -489,7 +497,7 @@ fn load_system_fonts(ctx: egui::Context, messages: Rc<RefCell<Vec<String>>>, pre
 
 /// Closing, reloading or leaving the tab with unsaved changes asks first. Browsers show their own
 /// confirmation (a page can only ask for it), so there is no Save button: Cancel, then File › Save.
-fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<BrowserFiles>) -> Result<(), String> {
+fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<dyn Files>) -> Result<(), String> {
     let window = web_sys::window().ok_or("no window")?;
     let on_unload = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::BeforeUnloadEvent)>::new(move |e: web_sys::BeforeUnloadEvent| {
         // A save still in the browser's picker hasn't written anything yet.

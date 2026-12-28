@@ -1,10 +1,4 @@
-//! Shared rule 18 (#7124): `wordcraft-cli mcp` refuses to start without both
-//! `--automation-read-root` and `--automation-write-root` unless the person lets agents into
-//! WordCraft's window (File › Options › Agents, or with the suite's AI-MCP flag the ArtCraft
-//! Launcher's switch), which confines them to its agent folder, takes the
-//! deprecated `--connect` with a note, and with both roots refuses files outside them, through the
-//! real binary. Each run gets its own suite flags, launcher folder and settings folder, so this
-//! machine's own never count.
+//! `aha-inkwell-cli mcp` must not escape its headless roots or inherit a window from a launcher.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -51,12 +45,9 @@ fn s(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-/// Run `wordcraft-cli mcp <args>` without the suite's AI-MCP flag and with a settings folder that
-/// doesn't exist (nothing saved, so agents aren't let into the window), send `lines` on stdin, then
-/// hang up.
+/// Run the standalone server with no persistent profile, send `lines`, then hang up.
 fn mcp(args: &[String], lines: &[Value]) -> Output {
-    let no_profile = std::env::temp_dir().join(format!("wc-cli-mcp-roots-no-profile-{}", std::process::id()));
-    mcp_with(args, lines, &[("CRAFT_FLAGS", "-AI-MCP".into()), ("WORDCRAFT_PROFILE_DIR", no_profile.into_os_string())])
+    mcp_with(args, lines, &[("AHA_INKWELL_CONFIG_DIR", "".into())])
 }
 
 /// [`mcp`] with these environment variables.
@@ -111,116 +102,90 @@ fn mcp_refuses_to_start_without_both_roots() {
     assert!(reply.get("error").is_none(), "{reply}");
 }
 
-/// `--connect` is kept for one release: it says it is deprecated and is otherwise ignored, so a
-/// client configuration that still has it keeps working, and it opens no way around the roots.
 #[test]
-fn mcp_connect_is_a_deprecated_alias_of_plain_mcp() {
+fn mcp_connect_never_falls_back_to_headless() {
     let folders = Folders::new("connect");
-    let base = folders.0.clone();
-    let (read, write) = (s(&base.join("in")), s(&base.join("out")));
-    let out = mcp(
+    let (read, write) = (s(&folders.0.join("in")), s(&folders.0.join("out")));
+    refused_at_start(
         &["--connect".into(), "127.0.0.1:9".into(), "--automation-read-root".into(), read, "--automation-write-root".into(), write],
-        &[serde_json::from_str(PING).unwrap()],
+        &["--connect cannot be combined"],
     );
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(out.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("--connect is deprecated"), "{stderr}");
-    let reply: Value = serde_json::from_slice(out.stdout.split(|b| *b == b'\n').next().unwrap()).unwrap();
-    assert_eq!(reply["id"], 1, "{reply}");
-    refused_at_start(&["--connect".into(), "127.0.0.1:9".into()], &["--connect is deprecated", "--automation-read-root"]);
+    refused_at_start(&["--connect".into(), "example.invalid:9".into()], &["loopback address"]);
+    let home = folders.0.join("in");
+    let out = mcp_with(
+        &["--connect".into(), "127.0.0.1:9".into()],
+        &[serde_json::from_str(PING).unwrap()],
+        &[("HOME", home.clone().into_os_string()), ("LOCALAPPDATA", home.into_os_string())],
+    );
+    assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("No Aha Inkwell profile"), "{err}");
 }
 
-/// With the suite's AI-MCP flag: while the launcher's switch keeps agents out, `mcp` still needs
-/// both roots and says how to let agents in; once the launcher's list names WordCraft, plain `mcp`
-/// starts without roots and follows the closed-app choice (here: ask to open WordCraft).
 #[test]
-fn with_the_flag_the_launcher_switch_lets_plain_mcp_start() {
-    let folders = Folders::new("switch");
-    let base = folders.0.clone();
-    let launcher = base.join("launcher");
-    let settings = base.join("settings");
-    std::fs::create_dir_all(&launcher).unwrap();
-    std::fs::create_dir_all(&settings).unwrap();
-    std::fs::write(settings.join("config.toml"), "schema_version = 1\n[integrations]\nwhenAppClosed = \"error\"\n").unwrap();
-    let env = [
-        ("CRAFT_FLAGS", std::ffi::OsString::from("AI-MCP")),
-        ("CRAFT_MCP_DIR", launcher.clone().into_os_string()),
-        ("WORDCRAFT_PROFILE_DIR", settings.into_os_string()),
-    ];
-    let ping: Value = serde_json::from_str(PING).unwrap();
-    let off = mcp_with(&[], std::slice::from_ref(&ping), &env);
-    let stderr = String::from_utf8_lossy(&off.stderr);
-    assert!(!off.status.success() && off.stdout.is_empty(), "started with the switch off: {stderr}");
-    assert!(stderr.contains("ArtCraft Launcher") && stderr.contains("--automation-read-root"), "{stderr}");
-
-    let cli = s(Path::new(env!("CARGO_BIN_EXE_wordcraft-cli")));
+fn launcher_switch_and_saved_consent_do_not_open_an_mcp_window() {
+    let folders = Folders::new("explicit-only");
+    let launcher = folders.0.join("out");
+    let profile = folders.0.join("in");
+    let cli = env!("CARGO_BIN_EXE_wordcraft-cli");
     let list = json!({"version": 1, "apps": [{"id": "wordcraft", "name": "WordCraft", "command": cli, "args": ["mcp"]}]});
     std::fs::write(launcher.join("apps.json"), list.to_string()).unwrap();
-    let on = mcp_with(&[], &[ping, tool(2, "list_documents", json!({}))], &env);
-    let stderr = String::from_utf8_lossy(&on.stderr);
-    assert!(on.status.success(), "stderr: {stderr}");
-    let replies: Vec<Value> =
-        String::from_utf8_lossy(&on.stdout).lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect();
-    assert!(replies.iter().any(|r| r["id"] == 1 && r.get("error").is_none()), "{replies:?}");
-    let call = replies.iter().find(|r| r["id"] == 2).expect("the tool call is answered");
-    assert_eq!(call["result"]["isError"], true, "{call}");
-    assert!(call.to_string().contains("isn't running"), "the closed-app choice answers: {call}");
+    std::fs::write(profile.join("config.toml"), "[integrations]\nconnectAgents = true\nwhenAppClosed = \"launch\"\n").unwrap();
+    let env = [
+        ("CRAFT_FLAGS", "AI-MCP".into()),
+        ("CRAFT_MCP_DIR", launcher.into_os_string()),
+        ("WORDCRAFT_PROFILE_DIR", profile.into_os_string()),
+        ("AHA_INKWELL_CONFIG_DIR", "".into()),
+    ];
+    let ping: Value = serde_json::from_str(PING).unwrap();
+    let out = mcp_with(&[], &[ping.clone()], &env);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(!out.status.success() && out.stdout.is_empty(), "{stderr}");
+    assert!(stderr.contains("--automation-read-root") && stderr.contains("--automation-write-root"), "{stderr}");
+    let roots = ["--automation-read-root".into(), s(&folders.0), "--automation-write-root".into(), s(&folders.0)];
+    let out = mcp_with(&roots, &[ping], &env);
+    assert!(out.status.success(), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("files confined"), "{out:?}");
+    let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(reply["id"], 1);
 }
 
-/// Without the suite's AI-MCP flag, plain `mcp` needs both roots also while File › Options › Agents
-/// › Let AI agents use this window (`connectAgents`) is on (shared rule 18), and goes to the window
-/// only when the roots are its agent folders (RFC-0015 §6; here the app is closed, so the closed-app
-/// choice answers); other roots keep their headless session.
 #[test]
-fn without_the_flag_plain_mcp_reaches_the_window_only_with_its_agent_folders_as_roots() {
-    let folders = Folders::new("consent");
-    let settings = folders.0.join("settings");
-    let agent = folders.0.join("agent");
-    let elsewhere = folders.0.join("elsewhere");
-    for dir in [&settings, &agent, &elsewhere] {
-        std::fs::create_dir_all(dir).unwrap();
-    }
-    let env = [("CRAFT_FLAGS", std::ffi::OsString::from("-AI-MCP")), ("WORDCRAFT_PROFILE_DIR", settings.clone().into_os_string())];
-    let ping: Value = serde_json::from_str(PING).unwrap();
-    let saved = |connect: bool| {
-        let config = format!(
-            "schema_version = 1
-[integrations]
-connectAgents = {connect}
-whenAppClosed = \"error\"
-readRoot = '{0}'
-writeRoot = '{0}'
-",
-            agent.display()
-        );
-        std::fs::write(settings.join("config.toml"), config).unwrap();
-    };
-    let roots = |dir: &std::path::Path| ["--automation-read-root".to_string(), s(dir), "--automation-write-root".to_string(), s(dir)];
-    let replies = |out: &std::process::Output| -> Vec<Value> {
-        String::from_utf8_lossy(&out.stdout).lines().filter(|l| !l.trim().is_empty()).map(|l| serde_json::from_str(l).unwrap()).collect()
-    };
-    for connect in [false, true] {
-        saved(connect);
-        let rootless = mcp_with(&[], std::slice::from_ref(&ping), &env);
-        let stderr = String::from_utf8_lossy(&rootless.stderr);
-        assert!(!rootless.status.success() && rootless.stdout.is_empty(), "started without roots (consent {connect}): {stderr}");
-        assert!(stderr.contains("File › Options › Agents") && stderr.contains("--automation-read-root"), "{stderr}");
-    }
+fn headless_ui_inspect_names_the_explicit_stable_connection() {
+    let folders = Folders::new("ui-inspect");
+    let roots = ["--automation-read-root".into(), s(&folders.0), "--automation-write-root".into(), s(&folders.0)];
+    let out = mcp(&roots, &[tool(3, "ui_inspect", json!({}))]);
+    assert!(out.status.success(), "{out:?}");
+    let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(reply["result"]["isError"], true, "{reply}");
+    let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("aha-inkwell --control PORT") && text.contains("aha-inkwell-cli mcp --connect PORT"), "{text}");
+    assert!(!text.contains("Launcher"), "{text}");
+}
 
-    let window = mcp_with(&roots(&agent), &[ping.clone(), tool(2, "list_documents", json!({}))], &env);
-    let stderr = String::from_utf8_lossy(&window.stderr);
-    assert!(window.status.success(), "stderr: {stderr}");
-    let answers = replies(&window);
-    assert!(answers.iter().any(|r| r["id"] == 1 && r.get("error").is_none()), "{answers:?}");
-    let call = answers.iter().find(|r| r["id"] == 2).expect("the tool call is answered");
-    assert!(call.to_string().contains("isn't running"), "its agent folders: the closed-app choice answers: {call}");
-
-    let other = mcp_with(&roots(&elsewhere), &[ping, tool(2, "list_documents", json!({}))], &env);
-    let stderr = String::from_utf8_lossy(&other.stderr);
-    assert!(other.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("aren't WordCraft's agent folders"), "{stderr}");
-    let call = replies(&other).into_iter().find(|r| r["id"] == 2).expect("the tool call is answered");
-    assert!(!call.to_string().contains("isn't running"), "other roots: headless, not the app: {call}");
+#[test]
+fn headless_mcp_uses_only_the_aha_custom_dictionary_within_its_roots() {
+    let folders = Folders::new("dictionary");
+    let profile = folders.0.join("in");
+    let old = folders.0.join("outside");
+    let old_dictionary = old.join("custom-dictionary.txt");
+    let new_dictionary = profile.join("custom-dictionary.txt");
+    std::fs::write(&old_dictionary, "inkwelllegacyword\n").unwrap();
+    let add_word = execute(5, "review.addToDictionary", json!({"word": "inkwellnewword"}));
+    let roots = ["--automation-read-root".into(), s(&profile), "--automation-write-root".into(), s(&profile)];
+    for override_dir in ["".into(), profile.clone().into_os_string()] {
+        let persistent = !override_dir.is_empty();
+        let out = mcp_with(&roots, std::slice::from_ref(&add_word), &[
+            ("AHA_INKWELL_CONFIG_DIR", override_dir),
+            ("WORDCRAFT_PROFILE_DIR", old.clone().into_os_string()),
+        ]);
+        assert!(out.status.success(), "{out:?}");
+        let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_ne!(reply["result"]["isError"], true, "{reply}");
+        assert_eq!(std::fs::read_to_string(&old_dictionary).unwrap(), "inkwelllegacyword\n");
+        assert_eq!(new_dictionary.exists(), persistent);
+    }
+    assert!(std::fs::read_to_string(new_dictionary).unwrap().contains("inkwellnewword"));
 }
 
 /// `tools/call` request `id` for `name` with `arguments`.

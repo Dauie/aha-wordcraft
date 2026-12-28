@@ -1,14 +1,7 @@
-//! WordCraft desktop app.
+//! Aha Inkwell desktop app.
 //!
-//! Usage: `wordcraft [--control <port>] [--control-token <hex>] [--control-token-file <path>]
-//! [--sample] [files…]`; `--help` prints `USAGE`.
-//!
-//! `--control <port>` (or `WORDCRAFT_CONTROL_PORT`) starts a localhost JSON-lines control server.
-//! A client authenticates once, with its first line, using the control token: the one given by
-//! `--control-token` / `--control-token-file` (or `WORDCRAFT_CONTROL_TOKEN` /
-//! `WORDCRAFT_CONTROL_TOKEN_FILE`), else one the app generates and writes to the token file
-//! (`docs/control-protocol.md`, Token).
-//! Requests after that carry no key. See `docs/control-protocol.md`.
+//! `aha-inkwell --control PORT` explicitly starts an authenticated IPv4 loopback server for
+//! this Stable window. It keeps its token in Aha Inkwell's own settings folder.
 #![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -17,6 +10,7 @@ mod appimage_env;
 #[cfg(test)]
 mod build_channel;
 mod build_flavor;
+mod control_server;
 mod gpu_memory;
 mod launch_profile;
 mod studio_profile;
@@ -67,6 +61,7 @@ struct App {
     settings: SharedSettings<Prefs>,
     /// The print spool, a handle on the one in the app's services: jobs being sent finish first.
     spool: Spool,
+    control: Option<control_server::Control>,
     /// The app binary's last step as the app leaves, run once at the end of `finish` (a Nightly
     /// quit ends the process inside AppKit's terminate, after eframe's `on_exit`).
     exit: Option<Box<dyn FnOnce()>>,
@@ -154,6 +149,7 @@ impl App {
     /// Everything that must happen before the process ends, whichever way the window closes.
     fn finish(&mut self) {
         // Jobs being sent finish first, so the spooler has them before the process exits.
+        drop(self.control.take());
         self.spool.shutdown();
         self.app.session.finish_recovery();
         if let Err(e) = self.settings.lock().flush() {
@@ -411,9 +407,10 @@ const USAGE: &str = "\
 Aha Inkwell
 
 USAGE:
-  aha-inkwell [--sample] [FILE…]
+  aha-inkwell [--control PORT] [--sample] [FILE…]
 
 OPTIONS:
+  --control PORT               start local control for this Stable window only
   --sample                     open the sample document
   --version                    print the version
   -h, --help                   print this help
@@ -546,10 +543,43 @@ fn report_launch_profile_error(error: &str) {
 }
 
 /// Select the immutable launch profile before any startup service or side effect.
-fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
-    // The launch profile is decided before logging, crash handling,
-    // fonts, preferences or the settings folder.
-    let argv: Vec<_> = std::env::args_os().skip(1).collect();
+fn prepare_launch() -> Option<(Vec<std::ffi::OsString>, Option<u16>)> {
+    // Parse explicit control before selecting a profile or opening any files. A following flag
+    // stays a flag, so a version query, for example, never opens the application.
+    let mut port = Ok(None);
+    let mut argv = Vec::new();
+    let mut rest = std::env::args_os().skip(1).enumerate().peekable();
+    while let Some((_, arg)) = rest.next() {
+        if arg == "--" {
+            argv.push(arg);
+            argv.extend(rest.map(|(_, arg)| arg));
+            break;
+        }
+        let value = if arg == "--control" {
+            rest.next_if(|(_, next)| next.to_str().is_none_or(|s| {
+                s.strip_prefix('-').is_none_or(|tail| tail.starts_with(|c: char| c.is_ascii_digit()))
+            }))
+        } else if let Some(value) = arg.to_str().and_then(|s| s.strip_prefix("--control=")) {
+            let parsed = craft::automation::args::control_port(value).ok().filter(|&p| p != 0);
+            port = port.and_then(|_| parsed.map(Some).ok_or_else(|| format!("--control needs a port number from 1 to 65535, got {value:?}")));
+            continue;
+        } else {
+            argv.push(arg);
+            continue;
+        };
+        let parsed = match value {
+            Some((index, value)) => match value.to_str() {
+                Some(s) => craft::automation::args::control_port(s).ok().filter(|&p| p != 0)
+                    .map(Some).ok_or_else(|| format!("--control needs a port number from 1 to 65535, got {s:?}")),
+                None => {
+                    complain(format_args!("aha-inkwell: argument {} is not valid Unicode: {}", index + 1, value.to_string_lossy()));
+                    std::process::exit(2);
+                }
+            },
+            None => Err("--control needs a port number from 1 to 65535".to_owned()),
+        };
+        port = port.and(parsed);
+    }
     if build_flavor::COMPILED == build_flavor::BuildFlavor::Stable
         && argv.len() == 1 && argv.first().is_some_and(|arg| arg == "--version" || arg == "-V")
     {
@@ -563,6 +593,18 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
         let line = studio_version_line();
         let _ = std::io::Write::write_all(&mut std::io::stdout(), format!("{line}\n").as_bytes());
         return None;
+    }
+    if port.is_err() && argv.iter().take_while(|a| *a != "--").any(|a| a == "--help" || a == "-h") {
+        let _ = std::io::Write::write_all(&mut std::io::stdout(), USAGE.as_bytes());
+        return None;
+    }
+    let port = port.unwrap_or_else(|error| {
+        complain(format_args!("aha-inkwell: {error}"));
+        std::process::exit(2);
+    });
+    if port.is_some() && build_flavor::COMPILED != build_flavor::BuildFlavor::Stable {
+        complain(format_args!("Aha Inkwell Nightly does not accept --control"));
+        std::process::exit(2);
     }
     let had_separator = launch_profile::had_launcher_separator(&argv);
     let argv = studio_profile::arguments(argv);
@@ -601,7 +643,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
         report_launch_profile_error(&error);
         std::process::exit(2);
     }
-    Some(launch_profile::passthrough_args(early.passthrough_args, had_separator))
+    Some((launch_profile::passthrough_args(early.passthrough_args, had_separator), port))
 }
 
 /// Runs the app with the windowless root when `windowless` is set, and with the visible root when it is not. eframe
@@ -661,7 +703,7 @@ fn main() -> eframe::Result {
     if let Some(code) = craft::print::spool::isolated::helper_main() {
         std::process::exit(code);
     }
-    let Some(arguments) = prepare_launch() else { return Ok(()) };
+    let Some((arguments, control_port)) = prepare_launch() else { return Ok(()) };
     // Linux: before anything reads another program's AppImage variables, or a thread starts (#5653).
     #[cfg(target_os = "linux")]
     let start_over_failed = appimage_env::drop_inherited();
@@ -917,7 +959,22 @@ fn main() -> eframe::Result {
         // Nothing to open (no files, no sample, no control channel driving the editor): start
         // on File › Home, as Word does (#766), unless the Start screen option is off. Files
         // the OS hands over later open on top of it and close it.
-        if files.is_empty() && other_files.is_empty() && !sample {
+        let control = control_port.and_then(|port| {
+            control_server::start(&Default::default(), port, WindowHost::of(&ctx), Some(studio_profile::root()))
+        });
+        let listening = if let Some((rx, server)) = control {
+            let port = server.port();
+            app = app.with_explicit_control(craft::automation::control::ControlChannel::new(rx), port);
+            app.status_long(format!("Local control is listening on 127.0.0.1:{port}"));
+            complain(format_args!("Aha Inkwell: local control listening on 127.0.0.1:{port}"));
+            Some(server)
+        } else {
+            if let Some(port) = control_port {
+                app.status_long(format!("Local control could not listen on port {port}"));
+            }
+            None
+        };
+        if files.is_empty() && other_files.is_empty() && !sample && listening.is_none() {
             app.start_screen();
         }
         // A Word template named here starts a new document based on it (#3433).
@@ -954,6 +1011,7 @@ fn main() -> eframe::Result {
             drops,
             settings,
             spool,
+            control: listening,
             exit: Some(Box::new(move || {
                 nightly_session::finish_once(&session_for_exit, noticed_for_exit.load(std::sync::atomic::Ordering::Relaxed));
             })),
@@ -1185,6 +1243,7 @@ mod smoke {
                     drops,
                     settings,
                     spool,
+                    control: None,
                     exit: None,
                 },
                 frames,

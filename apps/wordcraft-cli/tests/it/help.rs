@@ -14,7 +14,7 @@ fn assert_prints_usage(args: &[&str]) {
     let out = cli(args);
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "{args:?}: status {:?}, stderr: {stderr}", out.status);
-    assert!(String::from_utf8_lossy(&out.stdout).contains("wordcraft-cli"), "{args:?}: stdout: {}", String::from_utf8_lossy(&out.stdout));
+    assert!(String::from_utf8_lossy(&out.stdout).contains(env!("AHA_CLI_COMMAND")), "{args:?}: stdout: {}", String::from_utf8_lossy(&out.stdout));
     assert!(stderr.is_empty(), "{args:?}: stderr: {stderr}");
 }
 
@@ -34,6 +34,7 @@ fn help_comes_before_opening_files_and_folders() {
     assert_prints_usage(&["info", "missing.docx", "--help"]);
     assert_prints_usage(&["convert", "missing.docx", "out.pdf", "-h"]);
     assert_prints_usage(&["mcp", "--automation-read-root", "/definitely/not/a/folder", "--help"]);
+    assert_prints_usage(&["help", "mcp"]);
 }
 
 #[test]

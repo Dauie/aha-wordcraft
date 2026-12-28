@@ -101,6 +101,9 @@ pub(crate) fn close_refused(app: &WordApp, id: &str, params: &Value) -> Option<&
         // `save: true` is saved, then closed, by `file.close` itself (spec rule 8); a comment
         // still being typed is not saved by that, so it still refuses.
         "file.close" if params.get("save").and_then(Value::as_bool) == Some(true) => {
+            if app.browser_save_pending() {
+                return Some(SAVE_PENDING);
+            }
             let force = params.get("force").and_then(Value::as_bool) == Some(true);
             let target = app.session.document_id();
             return (!force && app.document_has_comment_drafts(target)).then_some(COMMENT_UNSAVED);
@@ -121,6 +124,9 @@ pub(crate) fn close_refused(app: &WordApp, id: &str, params: &Value) -> Option<&
 /// Save Changes prompt asks about, so the prompt and the refusal cover the same ground
 /// (#1268, #3274).
 fn close_refused_for(app: &WordApp, target: u64, params: &Value) -> Option<&'static str> {
+    if app.browser_save_pending() {
+        return Some(SAVE_PENDING);
+    }
     let force = params.get("force").and_then(Value::as_bool) == Some(true);
     if force {
         return None;
@@ -143,6 +149,9 @@ const COMMENT_UNSAVED: &str = "a comment is still being edited: finish it first,
 /// `file.close` rather than going silently (#1268, #3274). The interactive path asks about
 /// each document in turn; a programmatic call never prompts, so it refuses.
 pub(crate) fn quit_refused(app: &WordApp, params: &Value) -> Option<&'static str> {
+    if app.browser_save_pending() {
+        return Some(SAVE_PENDING);
+    }
     let force = params.get("force").and_then(Value::as_bool) == Some(true);
     if force {
         return None;
@@ -151,6 +160,7 @@ pub(crate) fn quit_refused(app: &WordApp, params: &Value) -> Option<&'static str
 }
 
 const UNSAVED_QUIT: &str = "a document has unsaved changes: save it first, or pass {\"force\": true} to quit without saving";
+const SAVE_PENDING: &str = "a browser save is still running; wait for it to finish before closing";
 
 /// The reply to a request that needs a document while none is open (#1129).
 const NO_DOCUMENT: &str = "no document is open; create one (file.new) or open one (file.open) first";

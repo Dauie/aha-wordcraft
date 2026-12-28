@@ -160,6 +160,9 @@ impl WordApp {
     /// The link's state for `ui.inspect`: `port`, `launchFlags`, `error`, the suite's `AI-MCP` flag
     /// (`mcpFlag`) and the launcher's switch (`launcher`).
     pub(crate) fn agent_link_json(&self) -> serde_json::Value {
+        if let Some(port) = self.explicit_control_port {
+            return serde_json::json!({"port": port, "launchFlags": true, "error": null, "mcpFlag": false, "launcher": false});
+        }
         let Some(agents) = &self.agents else { return serde_json::Value::Null };
         let mut v = serde_json::json!(agents.link.status());
         if let Some(m) = v.as_object_mut() {

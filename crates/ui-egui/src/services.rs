@@ -8,6 +8,16 @@ pub struct PrintPaper {
     pub media: Option<String>,
 }
 
+/// A browser save-picker outcome, queued in completion order. Its ordinary file answer still
+/// comes from the files service under this ticket.
+pub struct CompletedBrowserSave {
+    pub ticket: craft::host::PickId,
+    /// The open document whose file was successfully replaced, including by an export of itself.
+    pub displaced: Option<u64>,
+    /// Next picker suggestion, not the identity of the file that was written.
+    pub suggested_name: Option<String>,
+}
+
 /// Platform services injected by the host. Files, the clipboard, animations and preferences
 /// reach the app through the framework's host, not through here.
 #[derive(Default)]
@@ -22,6 +32,8 @@ pub struct Services {
     /// Web: told whether the document has unsaved changes after each pass, for the browser's
     /// leave-page guard (`beforeunload` runs between frames and can't ask the app).
     pub on_dirty: Option<Box<dyn Fn(bool)>>,
+    /// Standalone web only: take the retained-file picker outcomes since the previous frame.
+    pub take_browser_saves: Option<Box<dyn Fn() -> Vec<CompletedBrowserSave>>>,
     /// Web: keep a font the user added (stored file name, original bytes) for the next visit
     /// (#582). Desktop fonts are stored by the font database itself, in the app's font folder.
     pub store_font: Option<Box<dyn Fn(&str, &[u8])>>,

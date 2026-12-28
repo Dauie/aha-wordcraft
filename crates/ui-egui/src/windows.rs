@@ -279,7 +279,7 @@ impl WordApp {
     /// then if the text left something unsaved: a true answer can still turn into a prompt.
     pub fn quit(&mut self) -> bool {
         // A quit already pending: leave `quit_recheck` for the host's close, which a second quit must not use up.
-        if self.quit_requested && !self.printing.busy() {
+        if self.quit_requested && !self.printing.busy() && !self.browser_save_pending() {
             return true;
         }
         let go = self.close_requested();

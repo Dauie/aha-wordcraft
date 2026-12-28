@@ -178,70 +178,42 @@ fn mcp_needs_both_roots_and_refuses_connect() {
     std::fs::create_dir_all(base.join("out")).unwrap();
     let read = format!("--automation-read-root={}", base.join("in").display());
     let write = format!("--automation-write-root={}", base.join("out").display());
-    for given in [vec![], vec![read.clone()], vec![write.clone()], vec!["--author".to_string(), "Claude".to_string()]] {
-        let line = [vec!["mcp".to_string()], given].concat();
-        let err = usage(&line.iter().map(String::as_str).collect::<Vec<_>>());
-        assert!(err.contains("--automation-read-root") || err.contains("--automation-write-root"), "{line:?}: {err}");
+    let run = |args: &[&str]| {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = crate::run_program(args.iter().copied(), &mut out, &mut err);
+        assert!(out.is_empty(), "{args:?}");
+        (code, String::from_utf8(err).unwrap())
+    };
+    for args in [vec!["mcp"], vec!["mcp", &read], vec!["mcp", &write], vec!["mcp", "--author", "Claude"]] {
+        let (code, err) = run(&args);
+        assert_eq!(code, 2, "{err}");
+        assert!(err.contains("--automation-read-root") && err.contains("--automation-write-root"), "{args:?}: {err}");
     }
-    let missing = usage(&["mcp", "--automation-read-root", "a", "--automation-read-root=b", "--automation-write-root", "c"]);
+    let (code, missing) = run(&["mcp", "--automation-read-root", "a", "--automation-read-root=b", "--automation-write-root", "c"]);
+    assert_eq!(code, 2, "{missing}");
     assert!(missing.contains("--automation-read-root"), "{missing}");
-    usage(&["mcp", "--automation-read-root=", "--automation-write-root=x"]);
+    assert_eq!(run(&["mcp", "--automation-read-root=", "--automation-write-root=x"]).0, 2);
     // A folder that does not exist is an error, not a server that quietly runs unconfined.
-    let (code, _, err) = exec(&["mcp", "--automation-read-root", "/definitely/not/a/folder", "--automation-write-root", "/definitely/not/a/folder"]);
+    let (code, err) = run(&["mcp", "--automation-read-root", "/definitely/not/a/folder", "--automation-write-root", "/definitely/not/a/folder"]);
     assert_eq!(code, 1);
     assert!(err.starts_with("error: mcp: cannot open the automation read root"), "{err}");
-    // `--connect` is deprecated and ignored: it says so, then the roots are still required. The roots-and-connect case
-    // would serve stdin here, so the integration tests (`tests/it/mcp_roots.rs`) start it with both roots.
-    for line in [
-        args(&["mcp", "--connect", "127.0.0.1:9"]),
-        args(&["mcp", "--connect=", "--author", "Claude"]),
-        args(&["mcp", "--connect", "--author", "Claude"]),
+    for args in [
+        &["mcp", "--connect=", "--author", "Claude"][..],
+        &["mcp", "--connect", "--author", "Claude"],
     ] {
-        let (code, _, err) = exec(&line);
-        assert_eq!(code, 2, "{line:?}: {err}");
-        assert!(err.contains("--connect is deprecated") && err.contains("--automation-read-root"), "{line:?}: {err}");
+        let (code, err) = run(args);
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(err.contains("--connect") && err.contains("value"), "{args:?}: {err}");
+        assert!(!err.contains("cannot be combined"), "{args:?}: {err}");
     }
-}
-
-/// `mcp`'s plan never runs anything unconfined (shared rule 18): without the suite's AI-MCP flag it needs both roots, and
-/// goes to the window only while the person lets agents in (File › Options › Agents) and the roots are its agent folders
-/// (RFC-0015 §6). With the flag the live client runs without roots only while the launcher's switch lets agents into the
-/// window, which confines them to its agent folders.
-#[test]
-fn mcp_never_plans_an_unconfined_session() {
-    let scratch = Scratch::new("mcp-plan");
-    let root = |read: bool, write: bool| {
-        let (r, w) = (read.then_some(scratch.0.as_path()), write.then_some(scratch.0.as_path()));
-        wordcraft_engine::file_access::AutomationRoots::new(r, w).unwrap()
-    };
-    let both = || root(true, true);
-    // --headless: both roots or nothing, whatever lets agents in.
-    for (flag, switch, same) in [(true, true, true), (true, false, false), (false, true, true), (false, false, false)] {
-        assert!(matches!(mcp_plan(both(), true, flag, switch, same), Ok(McpPlan::Headless(_))));
-        for partial in [None, root(true, false), root(false, true)] {
-            assert_eq!(mcp_plan(partial, true, flag, switch, same).unwrap_err(), MCP_NEEDS_ROOTS);
-        }
-    }
-    // No flag: both roots always (shared rule 18), also with agents let in, or a refusal that says how to work in the window.
-    for (switch, same) in [(false, false), (false, true), (true, false), (true, true)] {
-        for partial in [None, root(true, false), root(false, true)] {
-            assert_eq!(mcp_plan(partial, false, false, switch, same).unwrap_err(), MCP_NEEDS_ROOTS_OR_CONSENT);
-        }
-    }
-    // No flag: the window only while agents are let in and the roots are its agent folders (RFC-0015 §6); otherwise
-    // headless in the roots, as before.
-    assert!(matches!(mcp_plan(both(), false, false, true, true), Ok(McpPlan::Live(Some(_)))));
-    for (switch, same) in [(false, false), (false, true), (true, false)] {
-        assert!(matches!(mcp_plan(both(), false, false, switch, same), Ok(McpPlan::Headless(_))), "switch {switch}, same {same}");
-    }
-    // The flag with the launcher's switch: the window, with or without roots.
-    for roots in [None, root(true, false), both()] {
-        assert!(matches!(mcp_plan(roots, false, true, true, false), Ok(McpPlan::Live(_))));
-    }
-    // The flag without the switch: only with both roots, which confine its headless sessions.
-    assert!(matches!(mcp_plan(both(), false, true, false, false), Ok(McpPlan::Live(Some(_)))));
-    for partial in [None, root(true, false), root(false, true)] {
-        assert_eq!(mcp_plan(partial, false, true, false, false).unwrap_err(), MCP_NEEDS_ROOTS_OR_AGENTS);
+    for args in [
+        vec!["mcp", "--headless", "--connect", "127.0.0.1:9"],
+        vec!["mcp", "--connect=127.0.0.1:9", "--author", "Claude"],
+        vec!["mcp", "--connect", "127.0.0.1:9", &read, &write],
+    ] {
+        let (code, err) = run(&args);
+        assert_eq!(code, 2, "{args:?}: {err}");
+        assert!(err.contains("--connect cannot be combined"), "{args:?}: {err}");
     }
 }
 
@@ -304,10 +276,10 @@ fn help_and_version_go_to_stdout_with_exit_0() {
     for argv in [vec!["--version"], vec!["-V"], vec!["--help"], vec!["-h"], vec!["help"], vec!["convert", "--help"], vec!["help", "validate"]] {
         let (code, out, err) = exec(&argv);
         assert_eq!((code, err.as_str()), (0, ""), "{argv:?}");
-        assert!(out.contains("wordcraft-cli"), "{argv:?}: {out}");
+        assert!(out.contains(env!("AHA_CLI_COMMAND")), "{argv:?}: {out}");
     }
     let (_, out, _) = exec(&["--version"]);
-    assert_eq!(out.trim(), format!("wordcraft-cli {}", env!("CARGO_PKG_VERSION")));
+    assert_eq!(out.trim(), format!("{} {}", env!("AHA_CLI_COMMAND"), env!("AHA_CLI_VERSION")));
     // The version is not a subcommand; with no arguments the help is shown as an error, exit 2.
     usage(&["version"]);
     assert_eq!(exec::<&str>(&[]).0, 2);
@@ -403,7 +375,7 @@ fn the_embedded_entry_point_refuses_mcp() {
         &mut err,
     );
     assert_eq!(code, 2, "{}", String::from_utf8_lossy(&err));
-    assert!(String::from_utf8_lossy(&err).contains("mcp runs only as wordcraft-cli's own process"));
+    assert!(String::from_utf8_lossy(&err).contains(&format!("mcp runs only as {}'s own process", env!("AHA_CLI_COMMAND"))));
 }
 
 /// A reader that hangs up on the first result still gets the saves: no later confirmation reaches the writer (which would
@@ -544,7 +516,10 @@ fn mcp_headless_session_takes_the_author_flag() {
 #[test]
 fn mcp_author_needs_a_name() {
     for argv in [&["mcp", "--author"][..], &["mcp", "--author", "--headless"][..], &["mcp", "--headless", "--author"][..]] {
-        usage(argv);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(crate::run_program(argv.iter().copied(), &mut out, &mut err), 2);
+        assert!(out.is_empty());
+        assert!(String::from_utf8_lossy(&err).contains("--author"));
     }
 }
 

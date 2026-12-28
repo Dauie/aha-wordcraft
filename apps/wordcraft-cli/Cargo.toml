@@ -30,6 +30,12 @@ craft = { workspace = true }
 thiserror = { workspace = true }
 clap = { workspace = true }
 
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "=1.1.6", default-features = false, features = ["std", "fs", "process"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "=0.2.191"
+
 [dev-dependencies]
 craft-image-codecs = { workspace = true }
 wordcraft-fonts = { workspace = true }

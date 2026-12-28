@@ -1,3 +1,4 @@
+use super::keystrokes::Place;
 use super::services::Services;
 use super::state::{AutoSaveBlock, PromptSave, keeps_everything};
 use super::{
@@ -128,6 +129,8 @@ impl WordApp {
             packs_rt: Default::default(),
             control: None,
             #[cfg(not(target_arch = "wasm32"))]
+            explicit_control_port: None,
+            #[cfg(not(target_arch = "wasm32"))]
             agents: None,
             pass_roots: None,
             capture_token: 0,
@@ -149,6 +152,7 @@ impl WordApp {
             autosave_choice: None,
             read_from: None,
             saves_in_flight: Vec::new(),
+            browser_save_suggestions: Default::default(),
             file_panel_queue: None,
             fallback_chooser: false,
             font_generation: wordcraft_fonts::FontDb::global().generation(),
@@ -194,6 +198,7 @@ impl WordApp {
             edits,
             edits_gesture,
             keytips_active,
+            keystrokes: Default::default(),
             options_state,
             print,
             shape_variation,
@@ -308,6 +313,14 @@ impl WordApp {
         }
         let commands: CommandInput = self.command_input();
         FrameInput::new(self.root_env()).commands(commands).host(self.host.clone())
+    }
+
+    /// After [`frame_input`](Self::frame_input), in a browser's `raw_input_hook`: leaves in `raw` the keys that belong
+    /// together and keeps the rest for the next frames, so fast typing loses none in a slow frame. The page types into
+    /// its own editor, which egui does not know as a field.
+    pub fn hand_over_keys(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let place = if self.canvas.focused(ctx) { Place::Field } else { Place::of(ctx) };
+        self.keystrokes.hand_over(ctx, raw, place);
     }
 
     /// Start-up with no document to open (#766): show File › Home (Blank document, the templates
@@ -513,7 +526,10 @@ impl WordApp {
             // Publish settled non-empty selections to the primary selection (#6473).
             crate::system_clipboard::share_selection(self, &ctx);
             self.frame_ms = monotonic_ms() - t0;
-            // Typing and formatting land here, after `logic` has reported.
+        }
+        // Typing and formatting land here, after `logic` has reported. In standalone web the
+        // leave-page guard includes parked documents, so publish after a window switch too.
+        if !moved(self) || self.services.take_browser_saves.is_some() {
             self.report_dirty();
         }
         // The synthetic step this frame took is done even when drawing ended early.

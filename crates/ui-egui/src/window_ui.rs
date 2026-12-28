@@ -178,6 +178,8 @@ impl WordApp {
             // The control channel's screenshots and input go to the active window, whichever it is.
             control: _,
             #[cfg(not(target_arch = "wasm32"))]
+                explicit_control_port: _,
+            #[cfg(not(target_arch = "wasm32"))]
                 agents: _,
             pass_roots: _,
             capture_token: _,
@@ -199,6 +201,9 @@ impl WordApp {
             ctx: _,
             read_aloud_error: _,
             saves_in_flight: _,
+            browser_save_suggestions: _,
+            // Keys in a slow frame belong to the input pass, not a saved window view.
+            keystrokes: _,
             recovery_seen: _,
             no_document: _,
             windows: _,

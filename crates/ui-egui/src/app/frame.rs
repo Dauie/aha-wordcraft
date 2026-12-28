@@ -66,7 +66,12 @@ impl WordApp {
     /// Tell the host whether the document has unsaved changes ([`Services::on_dirty`]).
     pub(super) fn report_dirty(&self) {
         if let Some(f) = &self.services.on_dirty {
-            f(self.session.dirty || panes::has_comment_drafts(self));
+            let dirty = if self.services.take_browser_saves.is_some() {
+                self.browser_save_pending() || self.has_unsaved_documents()
+            } else {
+                self.session.dirty || panes::has_comment_drafts(self)
+            };
+            f(dirty);
         }
     }
 

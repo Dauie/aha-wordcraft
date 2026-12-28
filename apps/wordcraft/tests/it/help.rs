@@ -34,11 +34,11 @@ fn help_and_h_print_the_options_and_exit() {
         let (stdout, stderr) = (String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         assert!(out.status.success(), "{flag}: status {:?}, stderr: {stderr}", out.status);
         assert!(stdout.starts_with("Aha Inkwell\n"), "{flag}: stdout: {stdout}");
-        for option in ["aha-inkwell [--sample] [FILE…]", "--sample", "--version", "-h, --help"] {
+        for option in ["aha-inkwell [--control PORT] [--sample] [FILE…]", "--sample", "--version", "-h, --help"] {
             assert!(stdout.contains(option), "{flag}: {option} missing from: {stdout}");
         }
-        // This edition refuses `--control`, so its help does not offer it.
-        assert!(!stdout.contains("--control"), "{flag}: stdout: {stdout}");
+        assert!(stdout.lines().any(|line| line.trim_start().starts_with("--control PORT ")), "{flag}: stdout: {stdout}");
+        assert!(!stdout.contains("--control-token"), "{flag}: stdout: {stdout}");
         assert!(stderr.is_empty(), "{flag}: stderr: {stderr}");
     }
 }

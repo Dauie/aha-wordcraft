@@ -8,6 +8,10 @@
 /// Stable host and theme identity. A Nightly host needs its own profile.
 pub const APP: craft::host::AppInfo = craft::host::AppInfo { id: "com.ahaos.studio.inkwell", name: "Aha Inkwell", version: env!("CARGO_PKG_VERSION") };
 
+/// Starts the purpose of a document's own save in the browser; the document's id follows. The page keeps the file chosen
+/// for that purpose, so exported copies, and other documents of the same name, never go into it.
+pub const DOCUMENT_PURPOSE: &str = "document:";
+
 /// An English UI string in the current interface language ([`i18n::t`]).
 #[macro_export]
 macro_rules! tl {
@@ -38,6 +42,7 @@ pub mod i18n;
 pub mod icons;
 pub mod ink;
 pub mod keys;
+pub mod keystrokes;
 pub mod keytips;
 pub(crate) mod language_packs;
 mod local_time;
@@ -108,7 +113,7 @@ pub(crate) use app::works_without_document;
 pub use app::fonts::ui_fonts;
 #[cfg(any(windows, unix))]
 pub use printing::native_print_papers;
-pub use services::{PrintPaper, Services};
+pub use services::{CompletedBrowserSave, PrintPaper, Services};
 pub use state::{AutoSaveBlock, keeps_everything};
 
 /// A status-bar message and when it stops showing.
@@ -128,6 +133,22 @@ type SaveState = (u64, u64);
 
 fn save_state(s: &Session) -> SaveState {
     (s.rev(), s.password_rev())
+}
+
+/// Metadata staged for serialization; compare the exact stamp before putting it back.
+#[derive(PartialEq, Eq)]
+struct SaveStamp(Option<wordcraft_engine::doc::Zoom>, String, String, String, u32);
+
+impl SaveStamp {
+    fn capture(s: &Session) -> Self {
+        let core = &s.doc.core;
+        Self(s.doc.settings.zoom, core.last_modified_by.clone(), core.created.clone(), core.modified.clone(), core.revision)
+    }
+
+    fn apply(self, s: &mut Session) {
+        (s.doc.settings.zoom, s.doc.core.last_modified_by, s.doc.core.created, s.doc.core.modified, s.doc.core.revision) =
+            (self.0, self.1, self.2, self.3, self.4);
+    }
 }
 
 /// A save the browser's picker hasn't finished.
@@ -155,7 +176,7 @@ struct SaveInFlight {
     written_rev: Option<SaveState>,
     /// Puts back what a Save stamped (zoom, author, dates, revision), with `dirty_before`, when the
     /// save doesn't reach its destination and nothing was edited since. `None` for an export.
-    undo_stamp: Option<Box<dyn FnOnce(&mut wordcraft_engine::Session)>>,
+    undo_stamp: Option<(SaveStamp, SaveStamp)>,
     /// An embedded object's file going out as a download (#8823), not the document: closing the
     /// document never waits on it.
     embedded_file: bool,
@@ -485,6 +506,9 @@ pub struct WordApp {
     pub(crate) packs_rt: language_packs::Runtime,
     /// The control channel's requests and replies, once a host started it.
     pub(crate) control: Option<craft::automation::control::ControlChannel>,
+    /// The bound desktop --control port, for ui.inspect only. Not agent consent or settings.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) explicit_control_port: Option<u16>,
     /// Last document selection this window published to the primary selection (#6473), so it is
     /// not republished every frame. Per window, as each window has its own caret: one shared
     /// record would be replaced by another window's pass and publish again.
@@ -567,6 +591,8 @@ pub struct WordApp {
     read_from: Option<std::path::PathBuf>,
     /// Web: saves the browser's picker hasn't finished yet (#1315).
     saves_in_flight: Vec<SaveInFlight>,
+    /// Safe next picker names when the actual saved paths have different extensions from the bytes.
+    browser_save_suggestions: std::collections::HashMap<u64, String>,
     /// The Save Changes prompt this window is running and the command it holds back.
     pub(crate) closing: Option<app::Closing>,
     /// The file dialog the host is showing, and what its answer is for ([`file_dialogs`]).
@@ -611,6 +637,8 @@ pub struct WordApp {
     pub(crate) md_source_visit: u64,
     /// Keytips are showing (set from the keytips' output each pass).
     pub(crate) keytips_active: bool,
+    /// Keys of a slow frame that wait for the next ones ([`WordApp::hand_over_keys`]).
+    keystrokes: keystrokes::Keystrokes,
     /// The dialogs this window has open.
     pub dialog_host: craft::ui::dialog::DialogHost,
     /// What the window's dialogs ask of the app, by dialog.
@@ -651,6 +679,8 @@ pub(crate) fn rust_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
     files
 }
 
+#[cfg(test)]
+mod fast_typing_tests;
 #[cfg(test)]
 mod file_browser;
 #[cfg(test)]

@@ -25,8 +25,12 @@ mod prefs;
 mod api;
 #[cfg(target_arch = "wasm32")]
 mod host;
+#[cfg(target_arch = "wasm32")]
+mod kept_files;
 #[cfg(any(target_arch = "wasm32", test))]
 mod page_params;
+#[cfg(any(target_arch = "wasm32", test))]
+mod browser_write_queue;
 #[cfg(target_arch = "wasm32")]
 mod web;
 

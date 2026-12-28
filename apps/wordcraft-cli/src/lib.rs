@@ -5,6 +5,7 @@
 mod args;
 mod commands;
 mod error;
+mod mcp;
 mod script;
 
 use std::ffi::OsString;
@@ -61,20 +62,27 @@ where
     execute(args, out, err, true)
 }
 
-/// Commands for agents and other programs, which this edition leaves out: refused before parsing, so
-/// that `help mcp` or `mcp --help` cannot describe them either.
+/// Implicit desktop bridges are not available. The installed CLI alone can serve explicit MCP.
 fn remote_command(args: &[OsString]) -> bool {
-    let named = |arg: Option<&OsString>| arg.is_some_and(|a| a == "app" || a == "mcp" || a == "serve");
+    let named = |arg: Option<&OsString>| arg.is_some_and(|a| a == "app" || a == "serve");
     named(args.first()) || (args.first().is_some_and(|a| a == "help") && named(args.get(1)))
 }
 
-fn execute<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write, _program: bool) -> i32
+fn execute<I, T>(args: I, out: &mut dyn Write, err: &mut dyn Write, program: bool) -> i32
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString>,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    if studio_inherited() || args.iter().take_while(|a| a.as_os_str() != std::ffi::OsStr::new("--")).any(|a| studio_reserved(a)) {
+    let mcp = args.first().is_some_and(|a| a == "mcp");
+    if mcp && !program {
+        let _ = writeln!(err, "mcp runs only as {}'s own process", env!("AHA_CLI_COMMAND"));
+        return 2;
+    }
+    let explicit_mcp = program && mcp;
+    if studio_inherited(explicit_mcp)
+        || args.iter().take_while(|a| a.as_os_str() != std::ffi::OsStr::new("--")).any(|a| studio_reserved(a, explicit_mcp))
+    {
         let _ = writeln!(err, "Launcher, control and profile options are not supported in this edition.");
         return 2;
     }
@@ -112,7 +120,7 @@ where
             return e.exit_code();
         }
     };
-    if matches!(&cli.command, args::Command::Mcp(_)) {
+    if !explicit_mcp && matches!(&cli.command, args::Command::Mcp(_)) {
         let _ = writeln!(err, "Remote and agent commands are unavailable in this Aha edition.");
         return 2;
     }
@@ -137,24 +145,32 @@ where
     }
 }
 
-fn studio_reserved(arg: &std::ffi::OsStr) -> bool {
+fn studio_reserved(arg: &std::ffi::OsStr, explicit_mcp: bool) -> bool {
     let text = arg.to_string_lossy();
     let key = text.split('=').next().unwrap_or_default();
-    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--connect" | "--bridge" | "--when-closed")
-        || key.starts_with("--control-") || key.starts_with("--automation-")
+    matches!(key, "--launch-profile" | "--profile-root" | "--control" | "--bridge" | "--when-closed")
+        || key.starts_with("--control-") || (!explicit_mcp && (key == "--connect" || key.starts_with("--automation-")))
 }
 
 #[test]
 fn studio_rejects_implicit_control_and_launcher_options() {
     for flag in ["--control=9111", "--connect", "--launch-profile", "--profile-root=x", "--control-token-file=x", "--automation-read-root"] {
-        assert!(studio_reserved(std::ffi::OsStr::new(flag)));
+        assert!(studio_reserved(std::ffi::OsStr::new(flag), false));
     }
-    assert!(!studio_reserved(std::ffi::OsStr::new("--version")));
+    assert!(!studio_reserved(std::ffi::OsStr::new("--version"), false));
+    assert!(!studio_reserved(std::ffi::OsStr::new("--connect"), true));
+    assert!(!studio_reserved(std::ffi::OsStr::new("--automation-read-root"), true));
 }
 
-fn studio_inherited() -> bool {
+fn studio_inherited(explicit_mcp: bool) -> bool {
     ["WORDCRAFT", "AHA_INKWELL", "AHA_INKWELL_NIGHTLY"].iter().any(|prefix| {
         ["CONTROL_PORT", "CONTROL_TOKEN", "CONTROL_TOKEN_FILE", "PROFILE_DIR", "PROFILE_ROOT", "CONFIG_DIR",
-         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| std::env::var_os(format!("{prefix}_{suffix}")).is_some())
+         "AUTOMATION_READ_ROOT", "AUTOMATION_WRITE_ROOT"].iter().any(|suffix| {
+            let ignored_or_own = explicit_mcp && (
+                (*prefix == "WORDCRAFT" && matches!(*suffix, "PROFILE_DIR" | "CONFIG_DIR"))
+                || (*prefix == "AHA_INKWELL" && *suffix == "CONFIG_DIR")
+            );
+            !ignored_or_own && std::env::var_os(format!("{prefix}_{suffix}")).is_some()
+         })
     })
 }

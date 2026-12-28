@@ -70,16 +70,12 @@ pub(crate) enum Command {
     /// and `verdict` in `--json`).
     #[command(after_help = EXIT_STATUS)]
     Validate(ValidateArgs),
-    /// MCP server on stdio, through the open WordCraft window or a headless session
+    /// MCP server on stdio, headless in the two supplied folders or explicitly connected locally
     ///
-    /// While File › Options › Agents › Let AI agents use this window is on and the roots are the window's agent folders,
-    /// each tool call goes to the open window. While WordCraft is closed, `--when-closed` (or the Agents page's choice)
-    /// decides: open it, work without a window, or ask to open it. Otherwise, and with `--headless`, a headless session
-    /// runs in the roots, which are both required: the agent's commands read files only inside the read root and write
-    /// them only inside the write root, links followed; the same folder may be both. With the suite's AI-MCP flag, AI
-    /// agents on in ArtCraft Launcher send calls to the window instead, with or without roots. `--connect` is deprecated
-    /// and ignored.
-    #[command(hide = true, after_help = EXIT_STATUS)]
+    /// A headless session reads only inside the read root and writes only inside the write root,
+    /// following links; the same folder may be both. To use an open Stable Aha Inkwell window,
+    /// start it with --control PORT and give --connect PORT. This never discovers or starts a window.
+    #[command(after_help = EXIT_STATUS)]
     Mcp(McpArgs),
     /// Run a Zotero command on a document (Zotero must be running)
     ///
@@ -294,27 +290,19 @@ pub(crate) struct McpArgs {
     /// The folder the agent may write in (links followed)
     #[arg(long = "automation-write-root", value_name = "DIR", value_parser = folder)]
     pub(crate) write_root: Option<PathBuf>,
-    /// Work in a headless session in the roots, even while WordCraft's open window could take the calls
+    /// Work in a headless session in the roots (the default without --connect)
     #[arg(long)]
     pub(crate) headless: bool,
-    /// While WordCraft is closed: `launch` it, work `headless`, or `error` (the default asks)
-    #[arg(long = "when-closed", value_name = "launch|headless|error", value_parser = when_closed)]
-    pub(crate) when_closed: Option<String>,
     /// The author of a headless session's tracked changes and comments
     #[arg(long, value_name = "NAME")]
     pub(crate) author: Option<String>,
-    /// Deprecated and ignored: `mcp` finds the open window by itself
-    #[arg(long, value_name = "HOST:PORT", num_args = 0..=1, default_missing_value = "")]
+    /// Connect to an explicitly started local Stable window, as PORT or 127.0.0.1:PORT
+    #[arg(long, value_name = "PORT|HOST:PORT", value_parser = clap::builder::NonEmptyStringValueParser::new())]
     pub(crate) connect: Option<String>,
 }
 
 fn folder(text: &str) -> Result<PathBuf, UsageError> {
     if text.is_empty() { Err(UsageError::EmptyFolder) } else { Ok(PathBuf::from(text)) }
-}
-
-/// `--when-closed`: the choice is kept as written, and read where it is used.
-fn when_closed(text: &str) -> Result<String, UsageError> {
-    if wordcraft_mcp::live::WhenAppClosed::parse(text).is_some() { Ok(text.to_owned()) } else { Err(UsageError::WhenClosed) }
 }
 
 #[derive(Args, Debug)]
@@ -361,8 +349,6 @@ pub(crate) enum UsageError {
     Zotero(String),
     #[error("unknown template `{0}` (blank, sample, letter, resume or report)")]
     Template(String),
-    #[error("mcp: --when-closed takes launch, headless or error")]
-    WhenClosed,
 }
 
 /// The clap definition of the whole command line (completions and man pages are generated from it).
