@@ -270,7 +270,21 @@ impl WordApp {
             self.recipient_list_pending = false;
         }
         let roots = d.roots.clone();
-        wordcraft_engine::file_access::confine(roots.as_ref(), || self.finish_dialog(d, picked))
+        let previous = self.session.document_id();
+        let opened = matches!(d.after, AfterPick::OpenDocument { .. }) && matches!(picked, Picked::Contents(_));
+        let result = wordcraft_engine::file_access::confine(roots.as_ref(), || self.finish_dialog(d, picked));
+        if opened {
+            let document = self.session.document_id();
+            let owner = self.session.path.as_deref().and_then(std::path::Path::file_name).and_then(|n| n.to_str());
+            let remember = result.as_ref().and_then(|result| result.as_ref().ok()).is_some_and(|opened| opened["alreadyOpen"] == false)
+                && owner.is_some_and(|name| self.may_remember_browser_open(document, name));
+            // Open normally adds a tab. Release only an owner that actually left the session.
+            let departed = if self.session.is_open(previous) { document } else { previous };
+            if let Some(release) = &self.services.remember_browser_open {
+                release(id, remember.then_some((departed, document)));
+            }
+        }
+        result
     }
 
     /// Finishes what the dialog `d` was for with its answer `picked`.
@@ -672,7 +686,11 @@ impl WordApp {
     pub(crate) fn settle_browser_export(&mut self, name: &str, picked: Picked) {
         match picked {
             Picked::Saved { path, .. } => self.export_finished(&path.to_string_lossy()),
-            Picked::Downloaded(name) => self.export_finished(&name),
+            Picked::Downloaded(name) if self.services.parent_page_saves => self.export_finished(&name),
+            Picked::Downloaded(_) => {
+                self.clear_export_error();
+                self.status(tl!("The download has started. Aha Inkwell can't check whether it was kept."));
+            }
             Picked::Failed(error) | Picked::Unavailable(error) => {
                 self.fail_export(crate::i18n::fmt(tl!("Couldn't download {name}: {error}"), &[("name", name), ("error", &error)]));
             }
@@ -816,7 +834,6 @@ impl WordApp {
                 export_copy: false,
                 rev: crate::save_state(&self.session),
                 dirty_before: self.session.dirty,
-                after_failed: false,
                 written_rev: None,
                 undo_stamp: None,
                 embedded_file: true,

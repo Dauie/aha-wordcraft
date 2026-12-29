@@ -256,11 +256,15 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     let disk_stamp = if p::str(v, "data").is_none() { crate::io::file_stamp(std::path::Path::new(path)) } else { None };
     // An empty file opens as a new blank document that saves back to it (#1384).
     let (doc, encrypted) = read_document(s, path, v)?;
-    match s.used_because() {
-        None => s.set_document(doc),
-        Some(why) => {
-            log::info!("file.open: opened beside document {}, not in its place: {why}", s.document_id());
-            s.add_opened_document(doc);
+    if p::bool(v, "keepExisting") == Some(true) {
+        s.add_opened_document(doc);
+    } else {
+        match s.used_because() {
+            None => s.set_document(doc),
+            Some(why) => {
+                log::info!("file.open: opened beside document {}, not in its place: {why}", s.document_id());
+                s.add_opened_document(doc);
+            }
         }
     }
     if let Some(z) = s.doc.settings.zoom {

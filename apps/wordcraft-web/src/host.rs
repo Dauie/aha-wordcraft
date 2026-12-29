@@ -83,6 +83,7 @@ impl Bridge {
         // The crate does not repeat a state it already reported.
         let host = self.host.clone();
         services.on_dirty = Some(Box::new(move |dirty: bool| host.post_dirty(dirty)));
+        services.parent_page_saves = true;
     }
 
     /// `?author=`: the host's name for the user signs comments and tracked changes.

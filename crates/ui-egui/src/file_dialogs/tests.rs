@@ -520,7 +520,7 @@ fn failed_web_saves_restore_the_save_stamps() {
             if name == "draft.unsupported" {
                 assert!(started.is_err(), "{id}: {name}");
             } else {
-                assert!(started.is_ok_and(|v| v["downloaded"] == name), "{id}: {name}");
+                assert!(started.is_ok_and(|v| v["name"] == name), "{id}: {name}");
                 a.settle_saves();
                 assert!(status_text(&a).contains("host refused"), "{id}: {name}: {}", status_text(&a));
             }
@@ -531,12 +531,14 @@ fn failed_web_saves_restore_the_save_stamps() {
             assert_eq!(a.session.dirty, dirty, "{id}: {name}");
             assert_eq!(a.session.path, path_before, "{id}: {name}");
         }
-        // The browser takes the download: the scripted host files its bytes under the name it answers with.
+        // A confirmed file write, unlike a download, settles the saved snapshot.
         let files = Arc::new(ScriptedFiles::answering([Picked::Saved { path: PathBuf::from("draft.docx"), file_type: None }]).in_browser());
         let mut a = app_over(&files, wordcraft_doc::Document::from_text(UNSAVED));
         a.session.dirty = true;
         let revision_before = a.session.doc.core.revision;
-        assert_eq!(a.run(id, json!({"path": "draft.docx"})).unwrap()["downloaded"], "draft.docx");
+        assert_eq!(a.run(id, json!({"path": "draft.docx"})).unwrap()["name"], "draft.docx");
+        assert!(a.session.dirty, "the file answer is not yet consumed");
+        a.settle_saves();
         assert!(files.file(std::path::Path::new("draft.docx")).is_some_and(|b| b.starts_with(b"PK")));
         assert_eq!(a.session.doc.core.revision, revision_before.saturating_add(1));
         assert_eq!(a.session.doc.core.last_modified_by, a.session.author);
@@ -585,7 +587,7 @@ fn web_pdf_export_keeps_an_existing_suffix_in_any_case() {
         // The browser takes the download: the scripted host files its bytes under the name it answers with.
         files.queue(Picked::Saved { path: PathBuf::from(expected), file_type: None });
         let result = a.execute("file.exportPdf", json!({"path": name})).unwrap();
-        assert_eq!(result["downloaded"], expected, "{name}");
+        assert_eq!(result["name"], expected, "{name}");
         assert!(files.file(std::path::Path::new(expected)).is_some_and(|b| b.starts_with(b"%PDF")), "{name}");
     }
 }

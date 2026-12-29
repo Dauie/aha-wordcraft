@@ -3097,6 +3097,7 @@ fn web_picker_app() -> (WordApp, WebSaves) {
 #[derive(Clone, Debug)]
 enum Ended {
     Saved,
+    Downloaded,
     Cancelled,
     Failed(String),
 }
@@ -3121,6 +3122,7 @@ impl WebSaves {
             id,
             match ended {
                 Ended::Saved => Picked::Saved { path: std::path::PathBuf::from("novel.docx"), file_type: None },
+                Ended::Downloaded => Picked::Downloaded("novel.docx".into()),
                 Ended::Cancelled => Picked::Cancelled,
                 Ended::Failed(why) => Picked::Failed(why),
             },
@@ -3164,7 +3166,7 @@ fn retained_picker_app() -> (WordApp, WebSaves, BrowserCompletions) {
 
 fn finish_retained(saves: &WebSaves, outcomes: &BrowserCompletions, ticket: PickId, ended: Ended, displaced: Option<u64>) {
     saves.finish(ticket, ended);
-    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced, suggested_name: None });
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced, suggested_name: None, picker_unwritten: None });
 }
 
 #[test]
@@ -3264,7 +3266,7 @@ fn web_lossy_cancel_does_not_hide_an_earlier_full_save_failure() {
         assert!(a.session.dirty);
         a.run("file.save", json!({})).unwrap();
         let docx = saves.last();
-        assert!(!a.session.dirty, "the first save provisionally clears dirty");
+        assert!(a.session.dirty, "a pending picker has no confirmed file yet");
         a.run("file.saveAs", json!({"path": "novel.txt"})).unwrap();
         let txt = saves.last();
         assert_ne!(docx, txt);
@@ -3311,7 +3313,7 @@ fn web_committed_path_and_safe_save_suggestion_are_distinct() {
     a.run("file.save", json!({})).unwrap();
     let ticket = saves.last();
     assert!(saves.0.answer_to(ticket, Picked::Saved { path: "Copy.other".into(), file_type: None }));
-    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced: None, suggested_name: Some("Safe.docx".into()) });
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced: None, suggested_name: Some("Safe.docx".into()), picker_unwritten: None });
     a.settle_saves();
     assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("Copy.other")));
     assert!(!a.session.dirty);
@@ -3336,6 +3338,140 @@ fn web_save_before_close_waits_for_the_picker_to_finish() {
     assert!(!body_text(&a).contains(UNSAVED), "the Close ran once the save finished");
     assert!(!a.session.dirty);
     assert_eq!(prompt(&a), None);
+}
+
+#[test]
+fn web_download_does_not_mark_the_document_saved_or_answer_save_and_close() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let before = crate::SaveStamp::capture(&a.session);
+    a.run("file.close", json!({})).unwrap();
+    a.run("ui.saveChanges", json!({"answer": "save"})).unwrap();
+    assert!(a.session.dirty, "a pending save has not confirmed a file");
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Downloaded, None);
+    a.settle_saves();
+
+    assert!(body_text(&a).contains(UNSAVED));
+    assert!(a.session.dirty && a.document_unsaved());
+    assert!(a.session.path.is_none());
+    assert!(crate::SaveStamp::capture(&a.session) == before);
+    assert_eq!(prompt(&a), Some("saveChanges"));
+    assert_eq!(status_text(&a), Some("The download has started. Aha Inkwell can't check whether it was kept."));
+}
+
+#[test]
+fn a_second_open_with_the_same_name_does_not_take_the_first_files_handle() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    a.run("file.saveAs", json!({"path": "novel.docx"})).unwrap();
+    let first = a.session.document_id();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Saved, None);
+    a.settle_saves();
+    let bytes = saves.0.file(std::path::Path::new("novel.docx")).unwrap();
+    let remembered = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let history = remembered.clone();
+    a.services.remember_browser_open = Some(Box::new(move |_, owner| history.borrow_mut().push(owner)));
+    a.open_dialog();
+    assert!(saves.0.answer_to(saves.last(), Picked::Contents(vec![("novel.docx".into(), bytes)])));
+    a.poll_file_dialog().unwrap().unwrap();
+    let second = a.session.document_id();
+    assert_ne!(first, second);
+    assert!(a.session.is_open(first));
+    assert_eq!(&*remembered.borrow(), &[None]);
+    assert!(a.may_remember_browser_open(second, "other.docx"));
+    a.run("file.saveAs", json!({"path": "novel.docx"})).unwrap();
+    let ticket = saves.last();
+    saves.finish(ticket, Ended::Failed(String::new()));
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced: None, suggested_name: None, picker_unwritten: Some(vec![first]) });
+    a.settle_saves();
+    assert!(a.session.document_dirty(first) && a.session.document_dirty(second));
+}
+
+#[test]
+fn a_replaced_continue_question_cancels_the_prepared_save() {
+    use std::{cell::Cell, rc::Rc};
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let waiting = Rc::new(Cell::new(true));
+    let cancelled = Rc::new(Cell::new(false));
+    let (check, cancel, was_cancelled) = (waiting.clone(), waiting.clone(), cancelled.clone());
+    a.services.browser_save_question = Some(crate::BrowserSaveQuestion {
+        waiting: Box::new(move || check.get()),
+        answer: Box::new(move |proceed| { was_cancelled.set(!proceed); cancel.set(false); }),
+    });
+    let ctx = egui::Context::default();
+    a.sync_browser_save_question(&ctx);
+    assert!(a.browser_save_question.is_some());
+    let (request, _) = craft::automation::control::ControlRequest::new("engine.execute", json!({"id": "ui.dialog", "params": {"name": "about"}}));
+    let _ = crate::control::handle(&mut a, &ctx, &request);
+    a.sync_browser_save_question(&ctx);
+    assert!(a.browser_save_question.is_none() && cancelled.get());
+    a.run("file.save", json!({})).unwrap();
+    assert_eq!(a.saves_in_flight.len(), 1);
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Cancelled, None);
+    a.settle_saves();
+    let (request, _) = craft::automation::control::ControlRequest::new("file.close", json!({"force": true}));
+    let _ = crate::control::handle(&mut a, &ctx, &request);
+    assert_eq!(prompt(&a), Some("saveChanges"));
+}
+
+#[test]
+fn a_browser_page_close_asks_on_every_try_after_a_download() {
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let document = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Downloaded, None);
+    a.settle_saves();
+
+    let ctx = egui::Context::default();
+    for (method, params) in [
+        ("engine.execute", json!({"command": "file.close"})),
+        ("command", json!({"id": "file.closeDocument", "params": {"id": document, "force": true}})),
+        ("file.close", json!({"force": true})),
+        ("ui.backstage", json!({"page": "close"})),
+        ("file.close", json!({"force": true})),
+    ] {
+        let (request, _) = craft::automation::control::ControlRequest::new(method, params);
+        let _ = crate::control::handle(&mut a, &ctx, &request);
+        assert_eq!(prompt(&a), Some("saveChanges"));
+        assert!(a.session.is_open(document) && a.session.dirty);
+        a.run("ui.saveChanges", json!({"answer": "cancel"})).unwrap();
+    }
+}
+
+#[test]
+fn page_open_does_not_replace_an_untouched_blank_while_it_is_saving() {
+    let (mut a, _, _) = retained_picker_app();
+    a.run("file.new", json!({})).unwrap();
+    let original = a.session.document_id();
+    assert!(a.session.is_untouched_blank());
+    a.run("file.save", json!({})).unwrap();
+    let ctx = egui::Context::default();
+    let data = wordcraft_engine::cmd::insert::base64_encode(b"opened beside the save");
+    let (request, _) = craft::automation::control::ControlRequest::new(
+        "engine.execute", json!({"command": "file.open", "params": {"path": "sample.txt", "data": data}}),
+    );
+    let _ = crate::control::handle(&mut a, &ctx, &request);
+    assert_ne!(a.session.document_id(), original);
+    assert!(a.session.is_open(original));
+    assert!(a.session.path.is_none(), "an import is not a Save destination");
+    assert!(!a.may_remember_browser_open(a.session.document_id(), "sample.txt"));
+    a.run("text.insert", json!({"text": "newer text"})).unwrap();
+    let save = a.run("file.save", json!({})).unwrap();
+    assert!(save["name"].as_str().unwrap().ends_with(".docx"));
+}
+
+#[test]
+fn command_search_close_uses_the_same_browser_save_changes_question() {
+    use craft::ui::runtime::commands::{CommandRef, FirePhase, FireSource, Fired};
+    use craft::ui::runtime::frame::FrameOutput;
+    let (mut a, saves, outcomes) = retained_picker_app();
+    let document = a.session.document_id();
+    a.run("file.save", json!({})).unwrap();
+    finish_retained(&saves, &outcomes, saves.last(), Ended::Downloaded, None);
+    a.settle_saves();
+    let mut output = FrameOutput::default();
+    output.fired.push(Fired::new(CommandRef::new("file.close"), FireSource::Palette, FirePhase::Release, 0.0));
+    a.run_fired(&egui::Context::default(), &output);
+    assert!(a.session.is_open(document) && a.session.dirty);
+    assert_eq!(prompt(&a), Some("saveChanges"));
 }
 
 /// #1315: cancelling the picker, or a write/close that fails, keeps the document: its text,
@@ -3363,7 +3499,7 @@ fn web_save_before_close_that_is_cancelled_or_fails_keeps_the_document() {
 }
 
 /// #1315 review: the prompt's Save is in the picker (ticket 1), the user edits and saves
-/// again (ticket 2, which marks the document saved at once). Ticket 1 ending doesn't let the
+/// again (ticket 2, which still needs a receipt). Ticket 1 ending doesn't let the
 /// held-back Close close the document while ticket 2 hasn't written its edits.
 /// When ticket 1 fails and ticket 2 writes the file, whichever answer comes first, the document
 /// is saved, since ticket 2 has every edit; a password set after ticket 2 still isn't (#8349 review).
@@ -3375,7 +3511,7 @@ fn web_overlapping_saves_hold_the_replacement() {
     let first = saves.last();
     a.run("text.insert", json!({"text": "Later edit "})).unwrap();
     a.execute("file.save", json!({})).unwrap();
-    assert!(!a.session.dirty, "the second save marked the document saved");
+    assert!(a.session.dirty, "the second save has not confirmed a file yet");
     saves.finish(first, Ended::Saved);
     a.settle_saves();
     assert!(body_text(&a).contains("Later edit") && body_text(&a).contains(UNSAVED), "nothing was replaced");
@@ -3517,7 +3653,7 @@ fn web_save_that_ends_behind_another_document_keeps_its_picked_canvas_shape() {
 fn web_password_set_during_a_save_stays_unsaved() {
     let (mut a, saves) = web_picker_app();
     a.execute("file.save", json!({})).unwrap();
-    assert!(!a.session.dirty);
+    assert!(a.session.dirty, "a pending save has not confirmed a file");
     a.execute("file.encrypt", json!({"password": "correct horse"})).unwrap();
     assert!(a.session.dirty);
     saves.finish(saves.last(), Ended::Saved);

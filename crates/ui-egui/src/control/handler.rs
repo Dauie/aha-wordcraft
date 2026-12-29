@@ -211,7 +211,8 @@ fn handle_in(app: &mut WordApp, doc: u64, method: &str, p: &Value) -> Reply {
         }
         _ => {
             let Some(id) = p.get("command").or(p.get("id")).and_then(Value::as_str) else { return err("missing `command`") };
-            let params = p.get("params").cloned().filter(|v| !v.is_null()).unwrap_or(json!({}));
+            let mut params = p.get("params").cloned().filter(|v| !v.is_null()).unwrap_or(json!({}));
+            app.keep_document_during_browser_open(id, &mut params);
             if id.starts_with("ui.") {
                 return err(format!("`{id}` works on the window: make the document active first (view.switchWindows {{\"id\": {doc}}})"));
             }
@@ -385,8 +386,46 @@ fn clipboard(ctx: &egui::Context, p: &Value) -> Reply {
     }
 }
 
+/// Page commands use the menu's guard, never the desktop automation's force-discard path.
+fn page_close(app: &mut WordApp, method: &str, p: &Value) -> Option<Reply> {
+    if !app.browser_saves() {
+        return None;
+    }
+    let (command, params) = if matches!(method, "engine.execute" | "command") {
+        (p.get("command").or(p.get("id"))?.as_str()?, p.get("params").unwrap_or(&Value::Null))
+    } else {
+        (method, p)
+    };
+    if matches!(command, "ui.quit" | "app.quit") {
+        return Some(Reply::from_result(app.run("ui.quit", json!({}))));
+    }
+    if command == "ui.backstage" && crate::app::discards_document(command, params) {
+        return Some(Reply::from_result(app.run(command, params.clone())));
+    }
+    if !matches!(command, "file.close" | "file.closeDocument") {
+        return None;
+    }
+    let addressed = match addressed(app, p) {
+        Ok(doc) => doc,
+        Err(error) => return Some(err(error)),
+    };
+    let target = if command == "file.closeDocument"
+        && let Some(id) = params.get("id").filter(|id| !id.is_null())
+    {
+        let Some(id) = id.as_u64() else { return Some(err("`id` must be an open document's id")) };
+        Some(id)
+    } else {
+        addressed
+    };
+    Some(Reply::from_result(app.request_browser_close(target)))
+}
+
 fn handle_request(app: &mut WordApp, ctx: &egui::Context, req: &ControlRequest) -> Reply {
     let p = &req.params;
+    if let Some(reply) = page_close(app, &req.method, p) {
+        ctx.request_repaint();
+        return reply;
+    }
     if DOC_METHODS.contains(&req.method.as_str()) {
         match addressed(app, p) {
             Ok(Some(doc)) => return handle_in(app, doc, &req.method, p),

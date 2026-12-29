@@ -16,6 +16,7 @@ use craft::ui::runtime::windows::WindowHost;
 
 pub(crate) mod command_board;
 mod commands;
+pub(crate) use commands::discards_document;
 mod control;
 mod files;
 pub(crate) use files::Closing;
@@ -153,6 +154,7 @@ impl WordApp {
             read_from: None,
             saves_in_flight: Vec::new(),
             browser_save_suggestions: Default::default(),
+            browser_save_question: None,
             file_panel_queue: None,
             fallback_chooser: false,
             font_generation: wordcraft_fonts::FontDb::global().generation(),
@@ -400,6 +402,10 @@ impl WordApp {
             self.applied_editing = Some((lang, editing));
         }
         self.settle_saves();
+        self.sync_browser_save_question(ctx);
+        if let Some(advance) = &self.services.advance_browser_saves {
+            advance();
+        }
         let native = self.windows.native();
         if native {
             self.printing.poll(ctx);

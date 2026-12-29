@@ -220,6 +220,7 @@ impl WordApp {
         crate::dialogs::host::prepare(self);
         let had_dialogs = !self.dialog_host.is_empty();
         self.dialog_host.run(ui);
+        self.sync_browser_save_question(ctx);
         crate::dialogs::host::settle(self, ctx);
         crate::dialogs::chrome::apply_modal_nudge(self, ui);
         if moved(self) {

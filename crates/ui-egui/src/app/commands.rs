@@ -39,6 +39,13 @@ impl WordApp {
     /// Close, Envelopes, Labels and Finish & Merge on a document with unsaved changes first ask
     /// Save / Don't Save / Cancel, and the command runs once that is answered (`ui.saveChanges`).
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
+        if id == "file.closeDocument" && self.browser_saves() {
+            let target = match params.get("id") {
+                Some(id) if !id.is_null() => Some(id.as_u64().ok_or("`id` must be an open document's id")?),
+                _ => None,
+            };
+            return self.request_browser_close(target);
+        }
         if id == "file.close"
             && let Some(result) = self.raise_closing()
         {
@@ -241,7 +248,8 @@ impl WordApp {
         }
     }
 
-    fn execute_command(&mut self, id: &str, params: Value, bitmap_if_empty: bool) -> Result<Value, String> {
+    fn execute_command(&mut self, id: &str, mut params: Value, bitmap_if_empty: bool) -> Result<Value, String> {
+        self.keep_document_during_browser_open(id, &mut params);
         self.clear_command_targets(id);
         if let Some(error) = self.document_required_error(id) {
             return Err(error);
@@ -309,17 +317,16 @@ impl WordApp {
                 self.status(e.clone());
                 return Err(e);
             }
-            // Like a failed native save, a failed serialization or delivery keeps the save stamps.
-            // A Save while an earlier one of the same text is still unanswered finds the document
-            // marked saved by that one: if both fail, it is as unsaved as before the first.
-            // Only a full save changes the dirty flag, so only it carries over the flag from
-            // earlier pending saves. A lossy save may roll back stamps, but not the dirty flag.
+            // Only a confirmed full save can clear dirty. Until then these stamps belong to the staged bytes.
             let marked_saved = matches!(id, "file.save" | "file.saveAs") && !as_copy && keeps_everything(&name);
-            let dirty_before = self.session.dirty
-                || (marked_saved
-                    && self.saves_in_flight.iter().any(|s| {
-                        s.marked_saved && s.document == self.session.document_id() && s.rev == crate::save_state(&self.session) && s.dirty_before
-                    }));
+            let opened_name = self.session.path.as_ref().and_then(|p| p.file_name()).and_then(|n| n.to_str());
+            let new_file = id == "file.saveAs" || opened_name != Some(name.as_str());
+            if marked_saved && let Some(prepare) = &self.services.prepare_browser_save {
+                let plain = id == "file.save" && params.get("path").is_none();
+                let same = (plain && params.as_object().is_some_and(serde_json::Map::is_empty)).then(|| crate::save_state(&self.session));
+                prepare(crate::BrowserSavePlan { document: self.session.document_id(), name: &name, plain, same });
+            }
+            let dirty_before = self.session.dirty;
             let before_stamp = crate::SaveStamp::capture(&self.session);
             // A save is a save, download or not: advance the revision and modified stamp (#262).
             // A copy carries fresh stamps too, but the document's own are put back after.
@@ -348,8 +355,6 @@ impl WordApp {
             // Save As tells the host page the document is now this file, which it only is when the
             // save marks it saved. A Save under a name the page never sent (an untitled document,
             // an imported .doc saved as .docx) is a new file too, never an overwrite.
-            let opened_name = self.session.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().to_string());
-            let new_file = id == "file.saveAs" || opened_name.as_deref() != Some(name.as_str());
             let len = bytes.len();
             // PLAN: assumed `self.host.files()` is the app's `craft::host::Files`.
             let mut request = PickRequest::save("document").file_name(name.clone()).save_as(marked_saved && new_file);
@@ -357,10 +362,6 @@ impl WordApp {
                 request.purpose = format!("{}{}", crate::DOCUMENT_PURPOSE, self.session.document_id());
             }
             let ticket = self.host.files().save(request, bytes);
-            if marked_saved {
-                self.session.dirty = false;
-                // PLAN(shell-w8): `settle_saves` sets `session.path` when the answer's `records_file()` is true (S-L159).
-            }
             // The browser's picker writes the file later (#1315): until it says how that went
             // (`settle_saves` reads the ticket), the document's save isn't confirmed.
             let document = self.session.document_id();
@@ -374,12 +375,14 @@ impl WordApp {
                 export_copy: as_copy,
                 rev,
                 dirty_before,
-                after_failed: false,
                 written_rev: None,
                 undo_stamp,
                 embedded_file: false,
             });
-            let mut result = json!({"downloaded": name, "bytes": len, "pendingSave": pending});
+            let mut result = json!({"name": name, "bytes": len, "pendingSave": pending});
+            if self.services.parent_page_saves {
+                result["downloaded"] = json!(name);
+            }
             if let Some(warning) = radio_warning {
                 result["warning"] = json!(warning);
             }
@@ -565,7 +568,18 @@ impl WordApp {
         // names a file it never read.
         // `file.open` without a path only asks for the picker, and `data` that isn't a string is
         // ignored (the file is read from disk).
-        if id == "file.open" && params.get("path").and_then(Value::as_str).is_some() && v.get("alreadyOpen").and_then(Value::as_bool) == Some(false) {
+        if id == "file.open" && v.get("alreadyOpen").and_then(Value::as_bool) == Some(false)
+            && let Some(name) = params.get("path").and_then(Value::as_str)
+        {
+            let source = std::path::Path::new(name);
+            // Standalone imports are not Save destinations. Markdown is already excluded by
+            // web_save_name; its source path also enables the Markdown Source pane.
+            if self.services.take_browser_saves.is_some() && !keeps_everything(name)
+                && !wordcraft_engine::cmd::md_source::is_markdown_file(source)
+            {
+                self.session.file_name = source.file_stem().map(|stem| stem.to_string_lossy().into_owned());
+                self.session.path = None;
+            }
             self.read_from = if params.get("data").and_then(Value::as_str).is_some() { None } else { self.session.path.clone() };
         }
     }
