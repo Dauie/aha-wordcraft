@@ -202,6 +202,8 @@ impl WordApp {
             read_aloud_error: _,
             saves_in_flight: _,
             browser_save_suggestions: _,
+            // Standalone web uses NoWindows: tabs share the sole DialogHost and the app-wide write queue.
+            browser_save_question: _,
             // Keys in a slow frame belong to the input pass, not a saved window view.
             keystrokes: _,
             recovery_seen: _,

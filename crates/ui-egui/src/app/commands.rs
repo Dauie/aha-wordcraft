@@ -568,15 +568,14 @@ impl WordApp {
         // names a file it never read.
         // `file.open` without a path only asks for the picker, and `data` that isn't a string is
         // ignored (the file is read from disk).
-        if id == "file.open" && v.get("alreadyOpen").and_then(Value::as_bool) == Some(false)
+        if id == "file.open"
+            && v.get("alreadyOpen").and_then(Value::as_bool) == Some(false)
             && let Some(name) = params.get("path").and_then(Value::as_str)
         {
             let source = std::path::Path::new(name);
             // Standalone imports are not Save destinations. Markdown is already excluded by
             // web_save_name; its source path also enables the Markdown Source pane.
-            if self.services.take_browser_saves.is_some() && !keeps_everything(name)
-                && !wordcraft_engine::cmd::md_source::is_markdown_file(source)
-            {
+            if self.services.take_browser_saves.is_some() && !keeps_everything(name) && !wordcraft_engine::cmd::md_source::is_markdown_file(source) {
                 self.session.file_name = source.file_stem().map(|stem| stem.to_string_lossy().into_owned());
                 self.session.path = None;
             }

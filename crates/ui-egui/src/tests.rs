@@ -3313,7 +3313,12 @@ fn web_committed_path_and_safe_save_suggestion_are_distinct() {
     a.run("file.save", json!({})).unwrap();
     let ticket = saves.last();
     assert!(saves.0.answer_to(ticket, Picked::Saved { path: "Copy.other".into(), file_type: None }));
-    outcomes.borrow_mut().push(crate::CompletedBrowserSave { ticket, displaced: None, suggested_name: Some("Safe.docx".into()), picker_unwritten: None });
+    outcomes.borrow_mut().push(crate::CompletedBrowserSave {
+        ticket,
+        displaced: None,
+        suggested_name: Some("Safe.docx".into()),
+        picker_unwritten: None,
+    });
     a.settle_saves();
     assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("Copy.other")));
     assert!(!a.session.dirty);
@@ -3394,7 +3399,10 @@ fn a_replaced_continue_question_cancels_the_prepared_save() {
     let (check, cancel, was_cancelled) = (waiting.clone(), waiting.clone(), cancelled.clone());
     a.services.browser_save_question = Some(crate::BrowserSaveQuestion {
         waiting: Box::new(move || check.get()),
-        answer: Box::new(move |proceed| { was_cancelled.set(!proceed); cancel.set(false); }),
+        answer: Box::new(move |proceed| {
+            was_cancelled.set(!proceed);
+            cancel.set(false);
+        }),
     });
     let ctx = egui::Context::default();
     a.sync_browser_save_question(&ctx);
@@ -3446,7 +3454,8 @@ fn page_open_does_not_replace_an_untouched_blank_while_it_is_saving() {
     let ctx = egui::Context::default();
     let data = wordcraft_engine::cmd::insert::base64_encode(b"opened beside the save");
     let (request, _) = craft::automation::control::ControlRequest::new(
-        "engine.execute", json!({"command": "file.open", "params": {"path": "sample.txt", "data": data}}),
+        "engine.execute",
+        json!({"command": "file.open", "params": {"path": "sample.txt", "data": data}}),
     );
     let _ = crate::control::handle(&mut a, &ctx, &request);
     assert_ne!(a.session.document_id(), original);

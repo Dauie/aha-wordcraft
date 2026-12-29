@@ -406,7 +406,9 @@ impl WordApp {
         if let Some(result) = self.raise_closing() {
             return Ok(result);
         }
-        if let Some(id) = target && id != self.session.document_id() {
+        if let Some(id) = target
+            && id != self.session.document_id()
+        {
             self.show_document(id)?;
         }
         self.run("file.close", json!({}))
@@ -490,10 +492,17 @@ impl WordApp {
     /// Do not retain an import-only source, or take a file away from an already open document with the same name.
     pub(crate) fn may_remember_browser_open(&self, document: u64, name: &str) -> bool {
         // A picker still in flight may write this very file; it has not identified its destination yet.
-        !self.browser_save_pending() && keeps_everything(name) && !self.session.documents().iter().any(|open| {
-            open.id != document
-                && open.path.as_deref().and_then(std::path::Path::file_name).and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case(name))
-        })
+        !self.browser_save_pending()
+            && keeps_everything(name)
+            && !self.session.documents().iter().any(|open| {
+                open.id != document
+                    && open
+                        .path
+                        .as_deref()
+                        .and_then(std::path::Path::file_name)
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            })
     }
 
     /// Open and template New can otherwise replace an untouched blank that owns a pending save.
@@ -505,8 +514,12 @@ impl WordApp {
             && let Some(fields) = params.as_object_mut()
         {
             match command {
-                "file.open" => { fields.insert("keepExisting".into(), Value::Bool(true)); }
-                "file.newFromTemplate" => { fields.remove("replaceBlank"); }
+                "file.open" => {
+                    fields.insert("keepExisting".into(), Value::Bool(true));
+                }
+                "file.newFromTemplate" => {
+                    fields.remove("replaceBlank");
+                }
                 _ => {}
             }
         }
@@ -595,9 +608,7 @@ impl WordApp {
             // since is no edit to the text: the stamps go back, and the document stays unsaved.
             let mut undone = false;
             let now = save_state(&self.session);
-            if !written
-                && let Some((before, stamped)) = save.undo_stamp.take()
-            {
+            if !written && let Some((before, stamped)) = save.undo_stamp.take() {
                 // A newer pending save stamped on top of this one. Preserve its in-memory stamp
                 // and let it roll all the way back if it also fails.
                 if let Some(next) = self.saves_in_flight.iter_mut().filter(|s| s.document == save.document && s.ticket.0 > ticket.0)

@@ -172,7 +172,9 @@ impl KeptFiles {
             move |ticket, outcome| {
                 WRITES.with_borrow_mut(|queue| queue.active = false);
                 if matches!(outcome, Outcome::NeedsGesture) {
-                    WRITES.with_borrow_mut(|queue| queue.needs_gesture = Some(Write { request: retry, equal_waiting: write.equal_waiting, same: write.same }));
+                    WRITES.with_borrow_mut(|queue| {
+                        queue.needs_gesture = Some(Write { request: retry, equal_waiting: write.equal_waiting, same: write.same })
+                    });
                 } else {
                     file.finish(ticket, intent, write.equal_waiting, outcome);
                 }
@@ -268,10 +270,12 @@ impl KeptFiles {
         let extensions = wordcraft_ui_egui::open_filters("document").first().map(|(_, exts)| *exts).unwrap_or_default();
         let result = browser_write_queue::pick_open(tl!("Documents"), extensions);
         let pending = match result {
-            Ok(None) => return match limit {
-                Some(limit) => self.inner.pick_with_read_limit(request, limit),
-                None => self.inner.pick(request),
-            },
+            Ok(None) => {
+                return match limit {
+                    Some(limit) => self.inner.pick_with_read_limit(request, limit),
+                    None => self.inner.pick(request),
+                };
+            }
             Ok(Some(pending)) => pending,
             Err(error) => {
                 let ticket = self.reserve(request);
@@ -370,15 +374,28 @@ impl Files for KeptFiles {
             let deferred = awaiting_receipt || queue.active || queue.needs_gesture.is_some() || !queue.waiting.is_empty();
             let rules = project_rules(&name, intent);
             let write = Write {
-                request: Request { ticket, intent, destination: Destination::Pick, name, kind: tl!("Document").into(), bytes: Rc::new(bytes), rules, prepared, deferred },
+                request: Request {
+                    ticket,
+                    intent,
+                    destination: Destination::Pick,
+                    name,
+                    kind: tl!("Document").into(),
+                    bytes: Rc::new(bytes),
+                    rules,
+                    prepared,
+                    deferred,
+                },
                 equal_waiting: Vec::new(),
                 same,
             };
             queue.waiting.push_or_merge(write, |last, next| {
                 let first = &mut last.request;
                 let second = &next.request;
-                if plain_save(first.intent).is_none() || plain_save(first.intent) != plain_save(second.intent)
-                    || first.name != second.name || last.same.is_none() || last.same != next.same
+                if plain_save(first.intent).is_none()
+                    || plain_save(first.intent) != plain_save(second.intent)
+                    || first.name != second.name
+                    || last.same.is_none()
+                    || last.same != next.same
                 {
                     return false;
                 }
