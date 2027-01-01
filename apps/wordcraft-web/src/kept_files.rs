@@ -109,6 +109,7 @@ impl KeptFiles {
                 queue.plan = Some(Plan { document: plan.document, name: plan.name.to_owned(), plain: plan.plain, same: plan.same, prepared });
             });
         }));
+        services.has_browser_file = Some(Box::new(|document| WRITES.with_borrow(|queue| queue.last_files.contains_key(&document))));
         services.remember_browser_open = Some(Box::new(|ticket, owner| {
             let read = OPENED.with_borrow_mut(|files| files.remove(&ticket));
             if let (Some(read), Some((previous, document))) = (read, owner) {

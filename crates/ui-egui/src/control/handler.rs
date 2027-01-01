@@ -244,8 +244,9 @@ fn handle_in(app: &mut WordApp, doc: u64, method: &str, p: &Value) -> Reply {
                     return err(e);
                 }
             }
+            let guard = app.browser_close_guard();
             let parked = app.parked.get_mut(&doc);
-            let r = app.session.with_document(doc, |s| run_parked_command(s, parked, id, &params));
+            let r = app.session.with_browser_close_guard(guard, |s| s.with_document(doc, |s| run_parked_command(s, parked, id, &params)));
             // UI requests the command made carry `document`, so the window can tell they aren't
             // about the document it shows. A command that changes nothing opens the dialog it asks for, as in
             // `after_command`.

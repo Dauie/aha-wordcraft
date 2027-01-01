@@ -59,6 +59,8 @@ pub struct Services {
     pub browser_save_question: Option<BrowserSaveQuestion>,
     pub advance_browser_saves: Option<Box<dyn Fn()>>,
     pub remember_browser_open: Option<BrowserRememberOpen>,
+    /// Whether the standalone picker retained a file for this document.
+    pub has_browser_file: Option<Box<dyn Fn(u64) -> bool>>,
     /// Web: keep a font the user added (stored file name, original bytes) for the next visit
     /// (#582). Desktop fonts are stored by the font database itself, in the app's font folder.
     pub store_font: Option<Box<dyn Fn(&str, &[u8])>>,

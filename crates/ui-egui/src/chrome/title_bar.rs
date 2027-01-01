@@ -32,7 +32,7 @@ use crate::WordApp;
 /// Fills the shell's title slot: the title bar, and what its title and Close report.
 pub(crate) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, app: &mut WordApp) {
     let title = if app.has_document() {
-        let state = if app.session.dirty {
+        let state = if app.session.dirty || (app.browser_saves() && app.document_unsaved()) {
             tl!("Edited")
         } else if app.session.path.is_some() {
             tl!("Saved")

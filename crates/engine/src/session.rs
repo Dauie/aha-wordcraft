@@ -40,6 +40,13 @@ pub use snapshot_types::EditSnapshot;
 use snapshot_types::{LayoutSlots, RunSnapshot};
 pub use view::{StylesPaneDock, ViewState};
 
+/// Browser-only close policy for the duration of one dispatch, including commands it calls.
+pub struct BrowserCloseGuard {
+    pub pending_write: Option<&'static str>,
+    pub unsaved: &'static str,
+    pub comment_drafts: Vec<u64>,
+}
+
 /// An editing session: the app-wide state (clipboard, preferences, macros, the command registry…)
 /// and the open documents. The active document's state is in the session's own fields, which
 /// every command works on; the other open documents wait in [`DocState`] values and are swapped
@@ -84,6 +91,7 @@ pub struct Session {
     /// How many [`Session::run`] calls are dispatching right now: a nested run hands its
     /// template queue to the outermost one.
     pub(crate) run_depth: u32,
+    pub(crate) browser_close_guard: Option<BrowserCloseGuard>,
     /// The default user dictionary path wired up by the host (usually `custom-dictionary.txt` in
     /// the settings directory), used when [`Prefs::custom_dictionary`] is reset to auto (#5840).
     pub default_user_dict_path: Option<std::path::PathBuf>,

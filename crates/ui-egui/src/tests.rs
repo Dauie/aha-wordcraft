@@ -10,6 +10,9 @@ use craft::ui::shell::ScreenMode;
 use std::sync::Arc;
 
 mod perf;
+
+#[path = "tests/browser_save_receipts.rs"]
+mod browser_save_receipts;
 // The new test files are children of `tests` so they reach its private helpers (`app`, `harness`, ...).
 // They are not named `chrome`, `dialogs` or `ribbon`: inside `tests` those names must keep meaning the
 // crate's own modules (`dialogs::Dialog`, `chrome::qat_enabled`, ...), and `control.rs` still has an

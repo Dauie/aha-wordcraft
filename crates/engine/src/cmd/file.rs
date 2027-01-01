@@ -375,8 +375,12 @@ fn close_document(s: &mut Session, v: &Value) -> CmdResult {
     if !s.is_open(id) {
         return Err(CmdError::Params(format!("no open document has id {id}")));
     }
-    let dirty = s.documents().iter().any(|d| d.id == id && d.dirty);
-    if dirty && p::bool(v, "force") != Some(true) {
+    let dirty = s.document_dirty(id);
+    if let Some(guard) = &s.browser_close_guard {
+        if let Some(reason) = guard.pending_write.or_else(|| (dirty || guard.comment_drafts.contains(&id)).then_some(guard.unsaved)) {
+            return Err(CmdError::Failed(reason.into()));
+        }
+    } else if dirty && p::bool(v, "force") != Some(true) {
         return Err(CmdError::Failed("the document has unsaved changes: save it first, or pass \"force\": true to discard them".into()));
     }
     s.close_document(id)?;

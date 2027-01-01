@@ -105,6 +105,7 @@ impl Session {
             normal_store: None,
             pending_template: Vec::new(),
             run_depth: 0,
+            browser_close_guard: None,
             default_user_dict_path: None,
             dirty,
             clipboard: None,

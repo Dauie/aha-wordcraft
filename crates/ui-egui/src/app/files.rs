@@ -436,19 +436,14 @@ impl WordApp {
         }
     }
 
-    /// Web: a save of this document is still in the browser's picker or awaiting its file receipt.
-    pub(crate) fn save_unconfirmed(&self) -> bool {
-        let document = self.session.document_id();
-        self.saves_in_flight.iter().any(|s| s.marked_saved && s.document == document)
-    }
-
     /// Whether the shown document has work that isn't saved yet: changes that aren't written
     /// to a file, or a save that hasn't come back. The Save Changes prompt appears for a
     /// command that would replace the document; a programmatic call (control channel, MCP
     /// bridge), which never prompts, refuses the command instead — so both paths guard the
     /// same work (#1268, #3274).
     pub(crate) fn document_unsaved(&self) -> bool {
-        self.document_unsaved_by_id(self.session.document_id())
+        let id = self.session.document_id();
+        self.document_unsaved_by_id(id) || (self.browser_saves() && self.document_has_comment_drafts(id))
     }
 
     /// The document's name as the Save Changes prompt shows it: its file's name, else its title.
@@ -503,6 +498,28 @@ impl WordApp {
                         .and_then(|n| n.to_str())
                         .is_some_and(|n| n.eq_ignore_ascii_case(name))
             })
+    }
+
+    /// Open may have left a duplicate without a handle. Its basename is all we can compare,
+    /// so ask before closing it if a confirmed write replaced a file with that name.
+    fn unretained_browser_copies(&self, writer: u64, picked: &Picked) -> Vec<u64> {
+        let Some(path) = picked.first_path().filter(|_| picked.records_file()) else { return Vec::new() };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { return Vec::new() };
+        self.session
+            .documents()
+            .into_iter()
+            .filter_map(|doc| {
+                (doc.id != writer
+                    && !self.services.has_browser_file.as_ref().is_some_and(|has_file| has_file(doc.id))
+                    && doc
+                        .path
+                        .as_deref()
+                        .and_then(std::path::Path::file_name)
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.eq_ignore_ascii_case(name)))
+                .then_some(doc.id)
+            })
+            .collect()
     }
 
     /// Open and template New can otherwise replace an untouched blank that owns a pending save.
@@ -572,6 +589,9 @@ impl WordApp {
                 || (self.services.parent_page_saves && matches!(picked, Picked::Downloaded(_)));
             let unwritten = kept.as_ref().and_then(|event| event.picker_unwritten.as_deref());
             let mut affected = kept.as_ref().and_then(|event| event.displaced).into_iter().collect::<Vec<_>>();
+            if kept.is_some() && written {
+                affected.extend(self.unretained_browser_copies(save.document, &picked));
+            }
             if let Some(owners) = unwritten {
                 affected.extend_from_slice(owners);
                 if save.marked_saved {
@@ -639,13 +659,15 @@ impl WordApp {
                         exact = save_state(s) == save.rev && !source_pending(s);
                         s.dirty = !exact;
                     });
-                    if exact {
+                    if !exact {
+                        self.status(tl!("The file contains an earlier version; newer changes aren't saved yet."));
+                    } else if !self.document_has_comment_drafts(save.document) {
                         if !self.services.parent_page_saves {
-                            self.status(tl!("Saved"));
+                            let name = picked.first_path().map(|path| path.to_string_lossy().into_owned()).unwrap_or_else(|| save.name.clone());
+                            let name = craft::i18n::path(&name, crate::chrome::interface_direction());
+                            self.status(i18n::fmt(tl!("Saved {path}"), &[("path", &name)]));
                         }
                         log::info!("saved {} through the save picker", save.name);
-                    } else {
-                        self.status(tl!("The file contains an earlier version; newer changes aren't saved yet."));
                     }
                     // An earlier save of other text that fails later finds this text written.
                     for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document) {
@@ -721,7 +743,7 @@ impl WordApp {
             }
             let result = match picked {
                 // Only when nothing changed since and no later save of it is still unconfirmed.
-                _ if written && !self.session.dirty && save_state(&self.session) == save.rev && !self.save_unconfirmed() => {
+                _ if written && !self.document_unsaved() && save_state(&self.session) == save.rev => {
                     let step = self.with_guard(|g| g.saved());
                     self.drive_guard(step, None)
                 }

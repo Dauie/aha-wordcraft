@@ -104,6 +104,28 @@ fn failed_picker_drops_the_known_or_possible_owner_but_keeps_a_different_file() 
 }
 
 #[test]
+fn a_failed_save_as_to_a_different_file_makes_the_issuing_document_pick_again() {
+    let mut files = Files::new();
+    let saved = file(&mut files, doc(1), 1, vec![], "X.docx saved");
+    let other = file(&mut files, doc(2), 2, vec![(1, Some(false))], "unrelated document saved");
+    stored(&mut files, doc(1), &saved, "X.docx");
+    stored(&mut files, doc(2), &other, "Other.docx");
+    assert_eq!(files.reusable(1, "X.docx"), Some(1));
+
+    let intent = save_as(1, DownloadBaseline::KeepLastFile);
+    let compared = vec![(1, Some(false)), (2, Some(false))];
+    let chosen = file(&mut files, intent, 3, compared.clone(), "Y.docx chosen");
+    files.finish(&chosen, intent, Finish::Failed);
+    assert!(files.invalidate_picker(&3, &compared).is_empty(), "the picker did not touch either previous file");
+    assert_eq!(files.reusable(1, "X.docx"), None, "Save must ask again, not silently overwrite X.docx");
+    assert_eq!(files.reusable(2, "Other.docx"), Some(2), "the other document may still save to its own file");
+
+    let repick = file(&mut files, doc(1), 3, compared, "Y.docx confirmed on the next pick");
+    stored(&mut files, doc(1), &repick, "Y.docx");
+    assert_eq!(files.reusable(1, "Y.docx"), Some(3));
+}
+
+#[test]
 fn foreign_size_or_failed_metadata_after_close_is_not_a_baseline() {
     let mut files = Files::new();
     let save = file(&mut files, doc(1), 1, vec![], "closed write");

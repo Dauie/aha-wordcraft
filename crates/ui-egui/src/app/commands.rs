@@ -212,6 +212,32 @@ impl WordApp {
         self.execute_command(id, params, false)
     }
 
+    /// A macro can reach the engine's close command without going back through the window.
+    /// Pass the window-only state down; the engine checks the document's edits at each close.
+    pub(crate) fn browser_close_guard(&self) -> Option<wordcraft_engine::BrowserCloseGuard> {
+        if !self.browser_saves() {
+            return None;
+        }
+        let active = self.session.document_id();
+        let comment_drafts = self
+            .parked
+            .iter()
+            .filter_map(|(&id, p)| panes::state_has_drafts(&p.comments).then_some(id))
+            .chain(self.document_has_comment_drafts(active).then_some(active))
+            .collect();
+        Some(wordcraft_engine::BrowserCloseGuard {
+            pending_write: self.browser_save_pending().then(|| {
+                if self.user_origin {
+                    tl!("Waiting for the save to finish…")
+                } else {
+                    "a browser save is still running; wait for it to finish before closing"
+                }
+            }),
+            unsaved: if self.user_origin { tl!("Not saved") } else { "the document has unsaved changes" },
+            comment_drafts,
+        })
+    }
+
     /// Resolving a comment saves the text typed in an open edit of its thread first and flushes
     /// the thread's reply draft, but only after checking that the resolve target is valid (#9389).
     /// Drafts in other threads stay drafts (#9390). If saving the open edit is refused, the
@@ -394,7 +420,9 @@ impl WordApp {
         let composing_before = !self.canvas.ime_preedit.is_empty();
         let old_path = self.session.path.clone();
         let stroke_history_keeps_view = self.stroke_history_keeps_view(id, &params);
-        let r = if self.ime_origin { self.session.run_ime(id, &params) } else { self.session.run(id, &params) };
+        let guard = self.browser_close_guard();
+        let ime = self.ime_origin;
+        let r = self.session.with_browser_close_guard(guard, |s| if ime { s.run_ime(id, &params) } else { s.run(id, &params) });
         // Only the engine's no-content result can fall back. Protection and insertion failures
         // still report their own error, and the empty paste did not create an undo step.
         if bitmap_if_empty

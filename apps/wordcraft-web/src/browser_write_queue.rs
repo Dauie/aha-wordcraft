@@ -1,5 +1,5 @@
 //! Standalone browser writes. Only a closed writable stream confirms a file or displaces its
-//! owner. Keep this module and its tests identical in editors that use a browser file picker.
+//! owner. Inkwell's copy also makes its next Save repick after a chosen write fails.
 use std::{
     collections::{HashMap, VecDeque},
     path::Path,
@@ -353,6 +353,14 @@ impl<H: Clone + PartialEq, W: Clone> Ledger<H, W> {
             }
             return None;
         }
+        if matches!(result, Finish::Failed)
+            && let Some(document) = document
+        {
+            // Keep the old entry's identity and baseline, but don't silently save into it.
+            for owner in self.files.iter_mut().filter_map(|file| file.owner.as_mut()).filter(|owner| owner.document == document) {
+                owner.reusable_name = None;
+            }
+        }
         let at = self.files.iter().position(|file| Some(&file.key) == linked.target.as_ref())?;
         self.files[at].writes.retain(|w| w.number != linked.number);
         match result {
@@ -369,14 +377,6 @@ impl<H: Clone + PartialEq, W: Clone> Ledger<H, W> {
                     self.files[at].owner = Some(Owner { document: d, reusable_name });
                 }
                 previous.and_then(|owner| (Some(owner.document) != document).then_some(owner.document))
-            }
-            Finish::Failed => {
-                if let Some(owner) = &mut self.files[at].owner
-                    && Some(owner.document) == document
-                {
-                    owner.reusable_name = None;
-                }
-                None
             }
             _ => None,
         }
@@ -549,6 +549,8 @@ mod browser {
                         Err(error) => (Finish::Unchanged, Outcome::Failed(Error::Browser(error))),
                     }
                 };
+                // A chosen file can fail before a stream opens (for example, its identity was unreadable).
+                let result = if picker.is_some() && matches!(report, Outcome::Failed(_)) { Finish::Failed } else { result };
                 let outcome = LEDGER.with_borrow_mut(|l| {
                     let previous = l.finish(&linked, req.intent, result);
                     match report {
