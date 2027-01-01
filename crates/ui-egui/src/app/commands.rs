@@ -781,8 +781,7 @@ impl WordApp {
             return;
         }
         if req.get("close").is_some() {
-            let dirty = self.session.documents().iter().any(|d| d.id == document && d.dirty);
-            if dirty {
+            if self.document_unsaved_by_id(document) || self.document_has_comment_drafts(document) {
                 log::warn!("not closing document {document}: it has unsaved changes");
             } else if let Err(e) = self.session.close_document(document) {
                 log::warn!("closing document {document}: {e}");
