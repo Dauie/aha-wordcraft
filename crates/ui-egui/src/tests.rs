@@ -3136,7 +3136,7 @@ impl WebSaves {
 #[test]
 fn web_save_goes_back_into_the_documents_own_file_only() {
     let (mut a, saves) = web_picker_app();
-    let mut save = |a: &mut WordApp, command: &str, params: serde_json::Value| {
+    let save = |a: &mut WordApp, command: &str, params: serde_json::Value| {
         a.run("text.insert", json!({"text": UNSAVED})).unwrap();
         a.run(command, params).unwrap();
         saves.finish(saves.last(), Ended::Saved);
