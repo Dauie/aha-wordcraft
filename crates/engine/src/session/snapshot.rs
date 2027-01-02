@@ -89,6 +89,7 @@ impl Session {
             // Written or dropped before `run` returns.
             pending_template: _,
             run_depth: _,
+            browser_close_guard: _,
             default_user_dict_path: _,
             dirty,
             clipboard: _,

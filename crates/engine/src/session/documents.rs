@@ -268,6 +268,7 @@ impl Session {
             normal_store: _,
             pending_template: _,
             run_depth: _,
+            browser_close_guard: _,
             default_user_dict_path: _,
             clipboard: _,
             clipboard_styles: _,

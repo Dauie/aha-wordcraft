@@ -16,7 +16,26 @@ pub struct CompletedBrowserSave {
     pub displaced: Option<u64>,
     /// Next picker suggestion, not the identity of the file that was written.
     pub suggested_name: Option<String>,
+    /// The browser picked a file but never confirmed a write; it may have emptied these files.
+    pub picker_unwritten: Option<Vec<u64>>,
 }
+
+pub struct BrowserSaveQuestion {
+    pub waiting: Box<dyn Fn() -> bool>,
+    pub answer: Box<dyn Fn(bool)>,
+}
+
+pub struct BrowserSavePlan<'a> {
+    pub document: u64,
+    pub name: &'a str,
+    /// Plain Save stays distinct from Save As even when the document has not yet picked a file.
+    pub plain: bool,
+    /// For default options only: edits or password changes make another snapshot, even under the same name.
+    pub same: Option<(u64, u64)>,
+}
+
+pub type BrowserPrepareSave = Box<dyn Fn(BrowserSavePlan<'_>)>;
+pub type BrowserRememberOpen = Box<dyn Fn(craft::host::PickId, Option<(u64, u64)>)>;
 
 /// Platform services injected by the host. Files, the clipboard, animations and preferences
 /// reach the app through the framework's host, not through here.
@@ -34,6 +53,14 @@ pub struct Services {
     pub on_dirty: Option<Box<dyn Fn(bool)>>,
     /// Standalone web only: take the retained-file picker outcomes since the previous frame.
     pub take_browser_saves: Option<Box<dyn Fn() -> Vec<CompletedBrowserSave>>>,
+    /// A parent page owns the file and its existing delivery protocol.
+    pub parent_page_saves: bool,
+    pub prepare_browser_save: Option<BrowserPrepareSave>,
+    pub browser_save_question: Option<BrowserSaveQuestion>,
+    pub advance_browser_saves: Option<Box<dyn Fn()>>,
+    pub remember_browser_open: Option<BrowserRememberOpen>,
+    /// Whether the standalone picker retained a file for this document.
+    pub has_browser_file: Option<Box<dyn Fn(u64) -> bool>>,
     /// Web: keep a font the user added (stored file name, original bytes) for the next visit
     /// (#582). Desktop fonts are stored by the font database itself, in the app's font folder.
     pub store_font: Option<Box<dyn Fn(&str, &[u8])>>,

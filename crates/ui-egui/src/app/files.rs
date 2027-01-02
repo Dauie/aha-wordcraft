@@ -4,7 +4,7 @@ use craft::quit::{CloseAnswer, CloseGuard, CloseScope, GuardStep};
 use craft::ui::dialog::{DialogId, DialogResult, HostedUnsavedChangesDialog, UnsavedChangesDialog};
 use craft::ui::shell::embed::CloseDecision;
 
-use crate::{SaveStamp, SaveState, save_state};
+use crate::{CompletedBrowserSave, SaveInFlight, SaveStamp, SaveState, save_state};
 
 use super::{AutoSaveBlock, PromptSave, Session, Value, WordApp, file_dialogs, i18n, json, keeps_everything, panes, printing};
 
@@ -390,14 +390,28 @@ impl WordApp {
     /// In the browser the save picker may write the file later ([`PromptSave::Later`], #1315).
     fn save_for_prompt(&mut self) -> Result<PromptSave, String> {
         let v = self.execute("file.save", json!({}))?;
-        let saved = v.get("saved").and_then(Value::as_bool) == Some(true) || v.get("downloaded").is_some();
-        if !self.safely_saved(saved) {
-            return Ok(PromptSave::NotSaved);
+        if let Some(ticket) = v.get("pendingSave").and_then(Value::as_u64) {
+            let full = self.saves_in_flight.iter().any(|save| save.ticket.0 == ticket && save.marked_saved);
+            if !full {
+                self.safely_saved(true);
+            }
+            return Ok(if full { PromptSave::Later } else { PromptSave::NotSaved });
         }
-        Ok(match v.get("pendingSave").and_then(Value::as_u64) {
-            Some(_) => PromptSave::Later,
-            None => PromptSave::Saved,
-        })
+        let saved = v.get("saved").and_then(Value::as_bool) == Some(true);
+        Ok(if self.safely_saved(saved) { PromptSave::Saved } else { PromptSave::NotSaved })
+    }
+
+    /// Browser entry points request the menu's Close, never the inner action with `force`/`save`.
+    pub(crate) fn request_browser_close(&mut self, target: Option<u64>) -> Result<Value, String> {
+        if let Some(result) = self.raise_closing() {
+            return Ok(result);
+        }
+        if let Some(id) = target
+            && id != self.session.document_id()
+        {
+            self.show_document(id)?;
+        }
+        self.run("file.close", json!({}))
     }
 
     /// A standalone browser write could replace any open document's file. Don't decide to
@@ -422,20 +436,14 @@ impl WordApp {
         }
     }
 
-    /// Web: a save of this document is still in the browser's picker (#1315). The document
-    /// looks saved, but nothing is written yet, so New/Open ask first.
-    pub(crate) fn save_unconfirmed(&self) -> bool {
-        let document = self.session.document_id();
-        self.saves_in_flight.iter().any(|s| s.marked_saved && s.document == document)
-    }
-
     /// Whether the shown document has work that isn't saved yet: changes that aren't written
     /// to a file, or a save that hasn't come back. The Save Changes prompt appears for a
     /// command that would replace the document; a programmatic call (control channel, MCP
     /// bridge), which never prompts, refuses the command instead — so both paths guard the
     /// same work (#1268, #3274).
     pub(crate) fn document_unsaved(&self) -> bool {
-        self.document_unsaved_by_id(self.session.document_id())
+        let id = self.session.document_id();
+        self.document_unsaved_by_id(id) || (self.browser_saves() && self.document_has_comment_drafts(id))
     }
 
     /// The document's name as the Save Changes prompt shows it: its file's name, else its title.
@@ -476,6 +484,92 @@ impl WordApp {
         }
     }
 
+    /// Do not retain an import-only source, or take a file away from an already open document with the same name.
+    pub(crate) fn may_remember_browser_open(&self, document: u64, name: &str) -> bool {
+        // A picker still in flight may write this very file; it has not identified its destination yet.
+        !self.browser_save_pending()
+            && keeps_everything(name)
+            && !self.session.documents().iter().any(|open| {
+                open.id != document
+                    && open
+                        .path
+                        .as_deref()
+                        .and_then(std::path::Path::file_name)
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.eq_ignore_ascii_case(name))
+            })
+    }
+
+    /// Open may have left a duplicate without a handle. Its basename is all we can compare,
+    /// so ask before closing it if a confirmed write replaced a file with that name.
+    fn unretained_browser_copies(&self, writer: u64, picked: &Picked) -> Vec<u64> {
+        let Some(path) = picked.first_path().filter(|_| picked.records_file()) else { return Vec::new() };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else { return Vec::new() };
+        self.session
+            .documents()
+            .into_iter()
+            .filter_map(|doc| {
+                (doc.id != writer
+                    && !self.services.has_browser_file.as_ref().is_some_and(|has_file| has_file(doc.id))
+                    && doc
+                        .path
+                        .as_deref()
+                        .and_then(std::path::Path::file_name)
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.eq_ignore_ascii_case(name)))
+                .then_some(doc.id)
+            })
+            .collect()
+    }
+
+    /// Open and template New can otherwise replace an untouched blank that owns a pending save.
+    /// Keep that tab instead; ordinary New, sample and Open beside a used document stay as before.
+    pub(crate) fn keep_document_during_browser_open(&self, command: &str, params: &mut Value) {
+        if matches!(command, "file.open" | "file.newFromTemplate")
+            && self.browser_saves()
+            && (self.browser_save_pending() || self.has_unsaved_documents())
+            && let Some(fields) = params.as_object_mut()
+        {
+            match command {
+                "file.open" => {
+                    fields.insert("keepExisting".into(), Value::Bool(true));
+                }
+                "file.newFromTemplate" => {
+                    fields.remove("replaceBlank");
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Ask for another gesture without changing the bytes, or cancel if the question was replaced.
+    pub(crate) fn sync_browser_save_question(&mut self, ctx: &egui::Context) {
+        use craft::ui::dialog::{PromptChoice, StandardPrompt};
+        let Some(question) = &self.services.browser_save_question else { return };
+        if let Some(id) = self.browser_save_question {
+            let result = self.dialog_host.take_by_id::<StandardPrompt>(id);
+            if result.is_none() && self.dialog_host.stack().top() == Some(id) {
+                return;
+            }
+            if result.is_none() {
+                self.dialog_host.cancel_by_id(ctx, id);
+                let _ = self.dialog_host.take_by_id::<StandardPrompt>(id);
+            }
+            self.browser_save_question = None;
+            let proceed = result.and_then(|answer| answer.ok()).is_some_and(|answer| answer.choice == PromptChoice::Proceed);
+            (question.answer)(proceed);
+            return;
+        }
+        if (question.waiting)() {
+            let prompt = StandardPrompt::custom(tl!("The browser needs your permission to write this file."))
+                .title(tl!("Continue saving?"))
+                .button(PromptChoice::Proceed, tl!("Continue"))
+                .button(PromptChoice::Cancel, tl!("Cancel"))
+                .instance("continue-browser-save");
+            self.browser_save_question = Some(self.dialog_host.open(prompt));
+        }
+    }
+
     /// Read how the saves that finished later ended (#1315). Called every frame.
     /// A save that didn't write the file leaves the document it was for unsaved again (only that
     /// document: one that has replaced it since is left alone). A close operation waiting on the
@@ -491,12 +585,26 @@ impl WordApp {
             let Some(picked) = self.host.files().take_answer(ticket) else { continue };
             let Some(i) = self.saves_in_flight.iter().position(|s| s.ticket == ticket) else { continue };
             let mut save = self.saves_in_flight.swap_remove(i);
-            if let Some(displaced) = kept.as_ref().and_then(|event| event.displaced)
-                && matches!(&picked, Picked::Saved { .. })
-            {
-                self.on_document(displaced, |s| s.dirty = true);
+            let written = matches!(picked, Picked::Paths(_) | Picked::Saved { .. })
+                || (self.services.parent_page_saves && matches!(picked, Picked::Downloaded(_)));
+            let unwritten = kept.as_ref().and_then(|event| event.picker_unwritten.as_deref());
+            let mut affected = kept.as_ref().and_then(|event| event.displaced).into_iter().collect::<Vec<_>>();
+            if kept.is_some() && written {
+                affected.extend(self.unretained_browser_copies(save.document, &picked));
+            }
+            if let Some(owners) = unwritten {
+                affected.extend_from_slice(owners);
+                if save.marked_saved {
+                    affected.push(save.document);
+                    save.dirty_before = true;
+                    save.written_rev = None;
+                }
+            }
+            for owner in affected {
+                self.on_document(owner, |s| s.dirty = true);
+                self.browser_save_suggestions.remove(&owner);
                 // A failed concurrent save cannot restore a saved state whose file was replaced.
-                for other in self.saves_in_flight.iter_mut().filter(|s| s.document == displaced) {
+                for other in self.saves_in_flight.iter_mut().filter(|s| s.document == owner) {
                     other.dirty_before = true;
                     other.written_rev = None;
                 }
@@ -520,9 +628,7 @@ impl WordApp {
             // since is no edit to the text: the stamps go back, and the document stays unsaved.
             let mut undone = false;
             let now = save_state(&self.session);
-            if !matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_))
-                && let Some((before, stamped)) = save.undo_stamp.take()
-            {
+            if !written && let Some((before, stamped)) = save.undo_stamp.take() {
                 // A newer pending save stamped on top of this one. Preserve its in-memory stamp
                 // and let it roll all the way back if it also fails.
                 if let Some(next) = self.saves_in_flight.iter_mut().filter(|s| s.document == save.document && s.ticket.0 > ticket.0)
@@ -545,47 +651,9 @@ impl WordApp {
                     });
                 }
             }
-            // A download the browser accepted is a finished save too: the page holds no file of it.
-            if matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_)) {
-                log::info!("saved {} through the save picker", save.name);
-                // The text is in a file now: a later save of the same text that fails leaves it saved.
-                if save.marked_saved {
-                    if kept.is_some() && matches!(picked, Picked::Saved { .. } | Picked::Downloaded(_)) {
-                        self.on_document(save.document, |s| s.dirty = save_state(s) != save.rev || source_pending(s));
-                    }
-                    // An earlier save of other text that fails later finds this text written.
-                    for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document) {
-                        other.written_rev = Some(save.rev);
-                        if other.rev == save.rev {
-                            other.dirty_before = false;
-                        }
-                        if other.ticket.0 < ticket.0 {
-                            other.undo_stamp = None;
-                        }
-                    }
-                    // An earlier save of the same text that failed put `dirty` back: this one wrote it.
-                    // Only then: a change made since that leaves the revision alone (Markdown Source text) isn't in it.
-                    if save.after_failed {
-                        self.on_document(save.document, |s| {
-                            if save_state(s) == save.rev && !source_pending(s) {
-                                s.dirty = false;
-                            }
-                        });
-                    }
-                }
-                // The page now holds the document as that file (a hosted Save As or first Save, S-L159):
-                // the next Save goes back to it. A download names nothing the app could reopen.
-                if save.marked_saved
-                    && picked.records_file()
-                    && let Some(path) = picked.first_path()
-                {
-                    self.on_document(save.document, |s| s.path = Some(path));
-                    if let Some(suggestion) = kept.and_then(|event| event.suggested_name) {
-                        self.browser_save_suggestions.insert(save.document, suggestion);
-                    } else {
-                        self.browser_save_suggestions.remove(&save.document);
-                    }
-                }
+            let download_notice = tl!("The download has started. Aha Inkwell can't check whether it was kept.");
+            if written {
+                self.settle_confirmed_save(&save, &picked, kept.as_ref());
             } else if save.marked_saved {
                 // Text edited since this save is a later save's to settle, when one of it wrote the
                 // file or is still unanswered: this failure leaves its `dirty` as it is (#8349 review).
@@ -607,64 +675,120 @@ impl WordApp {
                     });
                 }
             }
-            // A failed save of this text marked it unsaved again: a later one that writes it saves it.
-            if save.marked_saved && !matches!(picked, Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_)) {
-                for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document && s.rev == save.rev) {
-                    other.after_failed = true;
-                }
+            if !written && matches!(picked, Picked::Downloaded(_)) {
+                self.status(download_notice);
             }
             if let Picked::Failed(error) = &picked {
-                let msg = i18n::fmt(tl!("Couldn't download {name}: {error}"), &[("name", &save.name), ("error", error)]);
+                let msg = if unwritten.is_some() {
+                    tl!("The file was not saved. The file you picked may now be empty.").into()
+                } else {
+                    i18n::fmt(tl!("Couldn't save {name}: {error}"), &[("name", &save.name), ("error", error)])
+                };
                 log::error!("the save picker couldn't save {}: {error}", save.name);
                 self.status(msg);
             }
-            // The guard waits on this save when it asks about no one and its front document is
-            // the one saved. An embedded object's file is no save of the document (#8823).
-            let waits = !save.embedded_file && self.closing.as_ref().is_some_and(|c| {
-                !c.waiting_for_browser_writes && c.prompt.is_none() && c.guard.current() == Some(&save.document)
-            });
-            if !waits {
-                continue;
-            }
-            // A failed open was already reported by name in `execute_user`.
-            let then_open = self.closing.as_ref().is_some_and(|c| c.then == "file.open");
-            if let Err(e) = self.show_guard_document(save.document) {
-                self.cancel_closing();
-                self.status(e);
-                continue;
-            }
-            let result = match picked {
-                // Only when nothing changed since and no later save of it is still unconfirmed.
-                Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_)
-                    if !self.session.dirty && save_state(&self.session) == save.rev && !self.save_unconfirmed() =>
-                {
-                    let step = self.with_guard(|g| g.saved());
-                    self.drive_guard(step, None)
-                }
-                // Edited while the picker was open (those edits may not be written yet): ask again.
-                Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_) => {
-                    let step = self.with_guard(|g| g.retry_after_failure());
-                    self.drive_guard(step, None)
-                }
-                // No picker could be shown, or the answer is not one a save gets: nothing was written.
-                Picked::Cancelled | Picked::Unavailable(_) | Picked::Contents(_) => {
-                    let name = self.prompt_name();
-                    let message = i18n::fmt(tl!("Saving {name} was cancelled, so it is still open and nothing was lost."), &[("name", &name)]);
-                    self.prompt_again(message);
-                    Ok(Value::Null)
-                }
-                Picked::Failed(error) => {
-                    self.save_failed(&error);
-                    Ok(Value::Null)
-                }
-            };
-            if let Err(e) = result
-                && !then_open
-            {
-                self.status(e);
-            }
+            self.settle_save_close_guard(&save, picked, written, unwritten.is_some(), download_notice);
         }
         self.resume_close_after_browser_writes();
+    }
+
+    fn settle_confirmed_save(&mut self, save: &SaveInFlight, picked: &Picked, kept: Option<&CompletedBrowserSave>) {
+        if save.marked_saved {
+            let mut exact = false;
+            self.on_document(save.document, |s| {
+                exact = save_state(s) == save.rev && !source_pending(s);
+                s.dirty = !exact;
+            });
+            if !exact {
+                self.status(tl!("The file contains an earlier version; newer changes aren't saved yet."));
+            } else if !self.document_has_comment_drafts(save.document) {
+                if !self.services.parent_page_saves {
+                    let name = picked.first_path().map(|path| path.to_string_lossy().into_owned()).unwrap_or_else(|| save.name.clone());
+                    let name = craft::i18n::path(&name, crate::chrome::interface_direction());
+                    self.status(i18n::fmt(tl!("Saved {path}"), &[("path", &name)]));
+                }
+                log::info!("saved {} through the save picker", save.name);
+            }
+            // An earlier save of other text that fails later finds this text written.
+            for other in self.saves_in_flight.iter_mut().filter(|s| s.document == save.document) {
+                other.written_rev = Some(save.rev);
+                if other.rev == save.rev {
+                    other.dirty_before = false;
+                }
+                if other.ticket.0 < save.ticket.0 {
+                    other.undo_stamp = None;
+                }
+            }
+        }
+        // The page now holds the document as that file (a hosted Save As or first Save, S-L159):
+        // the next Save goes back to it. A download names nothing the app could reopen.
+        if save.marked_saved
+            && picked.records_file()
+            && let Some(path) = picked.first_path()
+        {
+            self.on_document(save.document, |s| s.path = Some(path));
+            if let Some(suggestion) = kept.and_then(|event| event.suggested_name.clone()) {
+                self.browser_save_suggestions.insert(save.document, suggestion);
+            } else {
+                self.browser_save_suggestions.remove(&save.document);
+            }
+        }
+    }
+
+    fn settle_save_close_guard(&mut self, save: &SaveInFlight, picked: Picked, written: bool, unwritten: bool, download_notice: &str) {
+        // The guard waits on this save when it asks about no one and its front document is
+        // the one saved. An embedded object's file is no save of the document (#8823).
+        let waits = !save.embedded_file
+            && self
+                .closing
+                .as_ref()
+                .is_some_and(|c| !c.waiting_for_browser_writes && c.prompt.is_none() && c.guard.current() == Some(&save.document));
+        if !waits {
+            return;
+        }
+        // A failed open was already reported by name in `execute_user`.
+        let then_open = self.closing.as_ref().is_some_and(|c| c.then == "file.open");
+        if let Err(e) = self.show_guard_document(save.document) {
+            self.cancel_closing();
+            self.status(e);
+            return;
+        }
+        let result = match picked {
+            // Only when nothing changed since and no later save of it is still unconfirmed.
+            _ if written && !self.document_unsaved() && save_state(&self.session) == save.rev => {
+                let step = self.with_guard(|g| g.saved());
+                self.drive_guard(step, None)
+            }
+            Picked::Downloaded(_) if !written => {
+                self.prompt_again(download_notice.into());
+                Ok(Value::Null)
+            }
+            // Edited while the picker was open (those edits may not be written yet): ask again.
+            Picked::Paths(_) | Picked::Saved { .. } | Picked::Downloaded(_) => {
+                let step = self.with_guard(|g| g.retry_after_failure());
+                self.drive_guard(step, None)
+            }
+            // No picker could be shown, or the answer is not one a save gets: nothing was written.
+            Picked::Cancelled | Picked::Unavailable(_) | Picked::Contents(_) => {
+                let name = self.prompt_name();
+                let message = i18n::fmt(tl!("Saving {name} was cancelled, so it is still open and nothing was lost."), &[("name", &name)]);
+                self.prompt_again(message);
+                Ok(Value::Null)
+            }
+            Picked::Failed(_) if unwritten => {
+                self.prompt_again(tl!("The file was not saved. The file you picked may now be empty.").into());
+                Ok(Value::Null)
+            }
+            Picked::Failed(error) => {
+                self.save_failed(&error);
+                Ok(Value::Null)
+            }
+        };
+        if let Err(e) = result
+            && !then_open
+        {
+            self.status(e);
+        }
     }
 
     /// Whether a save before New/Open/Close counts: it happened, and kept everything.

@@ -113,7 +113,7 @@ pub(crate) use app::works_without_document;
 pub use app::fonts::ui_fonts;
 #[cfg(any(windows, unix))]
 pub use printing::native_print_papers;
-pub use services::{CompletedBrowserSave, PrintPaper, Services};
+pub use services::{BrowserSavePlan, BrowserSaveQuestion, CompletedBrowserSave, PrintPaper, Services};
 pub use state::{AutoSaveBlock, keeps_everything};
 
 /// A status-bar message and when it stops showing.
@@ -158,19 +158,14 @@ struct SaveInFlight {
     name: String,
     /// The document it saved ([`Session::document_id`]).
     document: u64,
-    /// Whether it marked the document saved (a Save in a format that keeps everything).
+    /// Whether a confirmed write can mark the document saved (the format keeps everything).
     marked_saved: bool,
     /// Whether delivery belongs to the File page's export feedback.
     export_copy: bool,
     /// What the save writes ([`save_state`]): a later edit or password change isn't in it.
     rev: SaveState,
-    /// Whether the document had unsaved changes before this save, or before an earlier save of
-    /// the same text still unanswered when this one began: what a failed save puts back.
+    /// Whether the document had unsaved changes before this save: what a failed save puts back.
     dirty_before: bool,
-    /// An earlier save of the same text failed and marked the document unsaved again: when this
-    /// one writes the file, the document is saved. Otherwise a written save leaves `dirty` as it
-    /// is, since a change that doesn't advance the revision (Markdown Source text) isn't in the file.
-    after_failed: bool,
     /// The revision a later save of this document wrote while this one was unanswered: if this
     /// one fails while the document is still at that revision, its text is in a file.
     written_rev: Option<SaveState>,
@@ -593,6 +588,7 @@ pub struct WordApp {
     saves_in_flight: Vec<SaveInFlight>,
     /// Safe next picker names when the actual saved paths have different extensions from the bytes.
     browser_save_suggestions: std::collections::HashMap<u64, String>,
+    browser_save_question: Option<craft::ui::dialog::DialogId>,
     /// The Save Changes prompt this window is running and the command it holds back.
     pub(crate) closing: Option<app::Closing>,
     /// The file dialog the host is showing, and what its answer is for ([`file_dialogs`]).

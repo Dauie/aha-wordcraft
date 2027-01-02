@@ -135,7 +135,7 @@ pub fn start() {
                     let messages = Rc::new(RefCell::new(Vec::new()));
                     let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
                     if let Some(kept) = kept {
-                        services.take_browser_saves = Some(Box::new(move || kept.take_completed()));
+                        kept.connect(&mut services);
                     }
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());

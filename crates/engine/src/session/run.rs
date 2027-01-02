@@ -76,6 +76,14 @@ impl Session {
         }
     }
 
+    /// Keep the browser's close policy in effect even while a macro runs its nested commands.
+    pub fn with_browser_close_guard<R>(&mut self, guard: Option<crate::BrowserCloseGuard>, run: impl FnOnce(&mut Self) -> R) -> R {
+        let previous = std::mem::replace(&mut self.browser_close_guard, guard);
+        let result = run(self);
+        self.browser_close_guard = previous;
+        result
+    }
+
     /// Run a command by id with JSON params (the single entry point for the UI, CLI, MCP and
     /// control channel). Mutating commands are undoable; a failed command leaves the document as
     /// it was; a panic inside a command becomes an error.

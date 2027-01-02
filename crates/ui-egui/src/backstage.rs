@@ -371,13 +371,13 @@ pub(crate) fn go_to_page(app: &mut WordApp, id: &str) {
     match id {
         // A document without a file goes to the Save As page (as in Word) instead
         // of `file.save`, which would also open the native Save As dialog.
-        // In the browser a save is a download, so it saves right away.
+        // In the browser the save itself starts the picker; its receipt comes later.
         "save" if app.session.path.is_none() && !app.browser_saves() => {
             app.ui.backstage_page = "saveAs".into();
         }
         "save" => {
             let r = if app.user_origin { app.run("file.save", json!({})) } else { app.execute("file.save", json!({})) };
-            if r.is_ok_and(|v| v.get("saved").and_then(serde_json::Value::as_bool) == Some(true) || v.get("downloaded").is_some()) {
+            if r.is_ok_and(|v| v.get("saved").and_then(serde_json::Value::as_bool) == Some(true) || v.get("pendingSave").is_some()) {
                 app.ui.backstage = false;
                 app.canvas.focus_page_after_pass();
             } else if app.user_origin {

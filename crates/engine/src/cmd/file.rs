@@ -256,11 +256,15 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     let disk_stamp = if p::str(v, "data").is_none() { crate::io::file_stamp(std::path::Path::new(path)) } else { None };
     // An empty file opens as a new blank document that saves back to it (#1384).
     let (doc, encrypted) = read_document(s, path, v)?;
-    match s.used_because() {
-        None => s.set_document(doc),
-        Some(why) => {
-            log::info!("file.open: opened beside document {}, not in its place: {why}", s.document_id());
-            s.add_opened_document(doc);
+    if p::bool(v, "keepExisting") == Some(true) {
+        s.add_opened_document(doc);
+    } else {
+        match s.used_because() {
+            None => s.set_document(doc),
+            Some(why) => {
+                log::info!("file.open: opened beside document {}, not in its place: {why}", s.document_id());
+                s.add_opened_document(doc);
+            }
         }
     }
     if let Some(z) = s.doc.settings.zoom {
@@ -371,8 +375,12 @@ fn close_document(s: &mut Session, v: &Value) -> CmdResult {
     if !s.is_open(id) {
         return Err(CmdError::Params(format!("no open document has id {id}")));
     }
-    let dirty = s.documents().iter().any(|d| d.id == id && d.dirty);
-    if dirty && p::bool(v, "force") != Some(true) {
+    let dirty = s.document_dirty(id);
+    if let Some(guard) = &s.browser_close_guard {
+        if let Some(reason) = guard.pending_write.or_else(|| (dirty || guard.comment_drafts.contains(&id)).then_some(guard.unsaved)) {
+            return Err(CmdError::Failed(reason.into()));
+        }
+    } else if dirty && p::bool(v, "force") != Some(true) {
         return Err(CmdError::Failed("the document has unsaved changes: save it first, or pass \"force\": true to discard them".into()));
     }
     s.close_document(id)?;
@@ -599,14 +607,14 @@ fn save_as(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn radio_copy_is_open_file(open: &std::path::Path, output: &std::path::Path) -> bool {
-    if open == output {
-        return true;
-    }
     #[cfg(not(target_arch = "wasm32"))]
-    if let (Ok(open), Ok(output)) = (open.canonicalize(), output.canonicalize()) {
-        return open == output;
+    {
+        open == output || matches!((open.canonicalize(), output.canonicalize()), (Ok(open), Ok(output)) if open == output)
     }
-    false
+    #[cfg(target_arch = "wasm32")]
+    {
+        open == output
+    }
 }
 
 /// Guard a radio conversion before either the native or browser save mutates session state.
