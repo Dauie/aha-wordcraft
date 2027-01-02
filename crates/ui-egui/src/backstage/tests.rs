@@ -582,9 +582,10 @@ fn recent_rows_can_be_removed_one_by_one_or_all_at_once() {
 #[test]
 fn info_fields_keep_typed_properties_through_a_web_save() {
     use egui::accesskit::Role;
-    // A browser host: the save is a download, answered with the suggested name.
-    let files = Arc::new(ScriptedFiles::new().in_browser().saving_suggested());
+    // A browser host that keeps the file; hold the receipt until the pending state is checked.
+    let files = Arc::new(ScriptedFiles::held().in_browser());
     let mut a = app_with_files(&files);
+    a.services.parent_page_saves = true;
     a.session = wordcraft_engine::Session::new(wordcraft_doc::Document::from_text("XYZ"));
     a.session.author = "GAMMA".into();
     let mut h = file_page(a, "info");
@@ -601,11 +602,21 @@ fn info_fields_keep_typed_properties_through_a_web_save() {
     assert_eq!((core.title.as_str(), core.creator.as_str()), ("ALPHA", "BETA"));
     assert!(h.state().session.dirty, "the property edits are unsaved changes");
 
-    // Save (web: handed to the browser) writes them into docProps/core.xml, with fresh save stamps.
+    // Each confirmed Save writes them into docProps/core.xml, with fresh save stamps.
     let a = h.state_mut();
     let created = a.session.doc.core.created.clone();
-    a.run("file.save", json!({})).unwrap();
-    a.run("file.save", json!({})).unwrap();
+    let first = a.run("file.save", json!({})).unwrap();
+    assert!(a.session.dirty && a.document_unsaved(), "the first Save is not confirmed");
+    let second = a.run("file.save", json!({})).unwrap();
+    assert_eq!(files.open(), 2, "both receipts are still outstanding");
+    assert!(a.session.dirty && a.document_unsaved(), "the second Save does not confirm either write");
+    for (reply, request) in [first, second].into_iter().zip(files.requests()) {
+        let ticket = craft::host::PickId(reply["pendingSave"].as_u64().expect("Save starts a pending receipt"));
+        let path = request.file_name.expect("the save asked for a name").into();
+        assert!(files.answer_to(ticket, Picked::Saved { path, file_type: None }));
+    }
+    a.settle_saves();
+    assert!(!a.document_unsaved(), "the browser confirmed both writes");
     let name = files.requests().last().and_then(|r| r.file_name.clone()).expect("the save asked for a name");
     let bytes = files.file(std::path::Path::new(&name)).expect("the save handed over its bytes");
     let back = wordcraft_engine::io::open_bytes(&name, &bytes).unwrap();

@@ -2808,19 +2808,41 @@ fn a_save_that_drops_content_does_not_continue() {
     }
 }
 
-/// Web: a download in a format that doesn't keep everything marked the document saved, so
-/// the prompt and the leave-page guard let it go.
+/// A lossy copy is not a full save even when the host keeps it; a full format needs a confirmed write.
 #[test]
 fn web_downloads_that_drop_content_leave_the_document_unsaved() {
     for name in ["novel.png", "novel.txt", "novel.md"] {
-        let (mut a, _saves) = web_picker_app();
-        a.execute("file.saveAs", json!({"path": name})).unwrap();
-        assert!(a.session.dirty, "{name}");
+        // The hosted bridge reports a successful hand-over of a copy as Downloaded; even an
+        // explicit Saved receipt confirms only the copy, not a full save of the document.
+        for (hosted, answer) in [
+            (false, Picked::Downloaded(name.into())),
+            (true, Picked::Downloaded(name.into())),
+            (true, Picked::Saved { path: name.into(), file_type: None }),
+        ] {
+            let (mut a, saves) = web_picker_app();
+            a.services.parent_page_saves = hosted;
+            a.execute("file.saveAs", json!({"path": name})).unwrap();
+            assert!(a.session.dirty, "{name}: before the answer (hosted={hosted})");
+            assert!(saves.0.answer_to(saves.last(), answer));
+            a.settle_saves();
+            assert!(a.session.dirty && a.document_unsaved(), "{name}: still unsaved after the answer (hosted={hosted})");
+        }
     }
     for name in ["novel.docx", "novel.docm", "novel.DOTX", "novel.dotm", "novel.odt", "novel.rtf"] {
-        let (mut a, _saves) = web_picker_app();
-        a.execute("file.saveAs", json!({"path": name})).unwrap();
-        assert!(!a.session.dirty, "{name}");
+        for confirmed in [false, true] {
+            let (mut a, saves) = web_picker_app();
+            a.execute("file.saveAs", json!({"path": name})).unwrap();
+            assert!(a.session.dirty && a.document_unsaved(), "{name}: even a full format is unsaved before its answer");
+            let answer = if confirmed { Picked::Saved { path: name.into(), file_type: None } } else { Picked::Downloaded(name.into()) };
+            assert!(saves.0.answer_to(saves.last(), answer));
+            a.settle_saves();
+            if confirmed {
+                assert!(saves.0.file(std::path::Path::new(name)).is_some_and(|bytes| !bytes.is_empty()), "{name}: confirmed bytes");
+                assert!(!a.session.dirty && !a.document_unsaved(), "{name}: saved after a confirmed write");
+            } else {
+                assert!(a.session.dirty && a.document_unsaved(), "{name}: a download alone is not a confirmed write");
+            }
+        }
     }
 }
 
@@ -2874,17 +2896,31 @@ fn host_open(a: &mut WordApp, name: &str) {
 /// becomes the file the next Save writes.
 #[test]
 fn host_saves_go_back_to_the_opened_file() {
-    let (mut a, got) = host_app(false);
+    let files = Arc::new(ScriptedFiles::held().in_browser());
+    let mut a = app_with_files(files.clone());
+    a.services.parent_page_saves = true;
+    let got = HostSaves(files);
+    let confirm = |a: &mut WordApp, r: Value| {
+        let ticket = PickId(r["pendingSave"].as_u64().expect("host Save has a pending receipt"));
+        let path = r["name"].as_str().expect("host Save has a destination").into();
+        assert_eq!(got.0.open(), 1);
+        assert!(a.session.dirty && a.document_unsaved(), "before the host confirms: {r}");
+        assert!(got.0.answer_to(ticket, Picked::Saved { path, file_type: None }));
+        a.settle_saves();
+        assert!(!a.session.dirty && !a.document_unsaved(), "after the host confirms: {r}");
+    };
     host_open(&mut a, "report.odt");
-    a.execute("file.save", json!({})).unwrap();
-    assert!(!a.session.dirty);
+    let r = a.execute("file.save", json!({})).unwrap();
+    confirm(&mut a, r);
     a.run("text.insert", json!({"text": "More "})).unwrap();
-    a.execute("file.saveAs", json!({"path": "report copy.docx"})).unwrap();
-    assert!(!a.session.dirty);
+    let r = a.execute("file.saveAs", json!({"path": "report copy.docx"})).unwrap();
+    assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("report.odt")), "Save As has not been confirmed yet");
     // The page answers after the hand-over (S-L159): the answer makes the copy the file the next Save writes.
-    a.settle_saves();
+    confirm(&mut a, r);
+    assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("report copy.docx")), "confirmed Save As adopts the new file");
     a.run("text.insert", json!({"text": "Again "})).unwrap();
-    a.execute("file.save", json!({})).unwrap();
+    let r = a.execute("file.save", json!({})).unwrap();
+    confirm(&mut a, r);
     let got = got.borrow();
     let calls: Vec<(&str, bool)> = got.iter().map(|(n, s, _)| (n.as_str(), *s)).collect();
     assert_eq!(calls, [("report.odt", false), ("report copy.docx", true), ("report copy.docx", false)]);

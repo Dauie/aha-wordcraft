@@ -179,8 +179,8 @@ fn programmatic_close_guard_covers_every_form() {
     }
 }
 
-/// #1315: a save the browser's picker hasn't finished marks the document saved, yet closing or
-/// quitting over the control channel still keeps it.
+/// #1315: page Close and Quit share the menu's guard: a pending picker cannot close the
+/// document or turn a requested Close into Quit.
 #[test]
 fn programmatic_close_keeps_a_save_the_picker_hasnt_finished() {
     let ctx = crate::test_harness::context();
@@ -191,15 +191,43 @@ fn programmatic_close_keeps_a_save_the_picker_hasnt_finished() {
         ("ui.quit", json!({})),
         ("engine.execute", json!({"command": "ui.quit"})),
     ] {
-        let (mut a, saves) = web_picker_app();
-        a.run("file.close", json!({})).unwrap();
-        let r = a.run("ui.saveChanges", json!({"answer": "save"})).unwrap();
-        assert_eq!(r["pending"], "save", "{r}");
-        assert_eq!(saves.pending(), 1);
-        let id = a.session.document_id();
-        let r = call(&mut a, &ctx, method, params.clone());
-        assert_eq!(r["ok"], false, "{method} {params}: {r}");
-        assert!(a.session.is_open(id) && !a.quit_requested, "{method}: the document stays");
+        for (ended, confirmed) in [(Ended::Saved, true), (Ended::Cancelled, false)] {
+            let (mut a, saves) = web_picker_app();
+            a.run("file.close", json!({})).unwrap();
+            let r = a.run("ui.saveChanges", json!({"answer": "save"})).unwrap();
+            assert_eq!(r["pending"], "save", "{r}");
+            assert_eq!(saves.pending(), 1);
+            let id = a.session.document_id();
+            let ticket = saves.last();
+            let r = call(&mut a, &ctx, method, params.clone());
+            assert_eq!(r["ok"], true, "{method} {params}: {r}");
+            let expected = if method == "file.close" || params["command"] == "file.close" {
+                json!({"done": false, "pending": "close"})
+            } else {
+                json!({"quit": false})
+            };
+            assert_eq!(r["result"], expected, "{method} {params}: {r}");
+            assert!(a.session.is_open(id) && !a.quit_requested, "{method}: the document stays");
+            assert_eq!(body_text(&a), UNSAVED, "{method}: the text stays");
+            assert_eq!(saves.pending(), 1, "{method}: the original picker stays pending");
+            assert!(a.document_unsaved(), "{method}: a pending save is not confirmed");
+
+            saves.finish(ticket, ended);
+            a.settle_saves();
+            assert_eq!(saves.pending(), 0, "{method}: the picker answered");
+            assert!(!a.quit_requested, "{method}: the original request was Close, not Quit");
+            let file = saves.0.file(std::path::Path::new("novel.docx"));
+            if confirmed {
+                assert!(!a.session.is_open(id), "{method}: the original Close now goes through");
+                let back = wordcraft_engine::io::open_bytes("novel.docx", &file.expect("confirmed DOCX bytes")).unwrap();
+                assert_eq!(back.plain_text(wordcraft_doc::StoryRef::Body), UNSAVED, "{method}: saved before closing");
+            } else {
+                assert!(file.is_none(), "{method}: the cancelled picker wrote nothing");
+                assert!(a.session.is_open(id) && a.document_unsaved(), "{method}: cancellation keeps unsaved work open");
+                assert_eq!(body_text(&a), UNSAVED, "{method}: the text survives cancellation");
+                assert_eq!(prompt(&a), Some("saveChanges"), "{method}: the close question returns");
+            }
+        }
     }
 }
 
