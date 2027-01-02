@@ -610,12 +610,22 @@ fn info_fields_keep_typed_properties_through_a_web_save() {
     let second = a.run("file.save", json!({})).unwrap();
     assert_eq!(files.open(), 2, "both receipts are still outstanding");
     assert!(a.session.dirty && a.document_unsaved(), "the second Save does not confirm either write");
-    for (reply, request) in [first, second].into_iter().zip(files.requests()) {
+    for (n, (reply, request)) in [first, second].into_iter().zip(files.requests()).enumerate() {
         let ticket = craft::host::PickId(reply["pendingSave"].as_u64().expect("Save starts a pending receipt"));
-        let path = request.file_name.expect("the save asked for a name").into();
-        assert!(files.answer_to(ticket, Picked::Saved { path, file_type: None }));
+        let name = request.file_name.expect("the save asked for a name");
+        let path = std::path::Path::new(&name);
+        assert!(files.answer_to(ticket, Picked::Saved { path: path.to_owned(), file_type: None }));
+        a.settle_saves();
+        if n == 0 {
+            assert_eq!(files.open(), 1, "the second receipt has not answered");
+            assert_eq!(a.saves_in_flight.len(), 1, "only the first receipt has settled");
+            assert!(a.document_unsaved(), "the second Save still needs confirmation");
+            let bytes = files.file(path).expect("the first save handed over its bytes");
+            let back = wordcraft_engine::io::open_bytes(&name, &bytes).unwrap();
+            assert_eq!((back.core.title.as_str(), back.core.creator.as_str()), ("ALPHA", "BETA"));
+            assert_eq!(back.core.revision, core.revision + 1, "the first save advanced the revision once");
+        }
     }
-    a.settle_saves();
     assert!(!a.document_unsaved(), "the browser confirmed both writes");
     let name = files.requests().last().and_then(|r| r.file_name.clone()).expect("the save asked for a name");
     let bytes = files.file(std::path::Path::new(&name)).expect("the save handed over its bytes");

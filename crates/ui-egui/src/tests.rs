@@ -2,12 +2,13 @@ use super::*;
 use egui_kittest::kittest::Queryable;
 // PLAN(app-hub): assumed facade paths for the host fakes and the automation channel (S-L103, S-L150).
 use craft::automation::control::{ControlRequest, Reply};
-use craft::host::{PickId, PickKind, PickRequest, Picked, ScriptedFiles};
+use craft::host::{FileError, Files, PendingPick, PickId, PickKind, PickRequest, Picked, ScriptedFiles, WriteIntent};
 use craft::platform::clock::monotonic_ms;
 use craft::platform::default_app::DefaultApp;
 use craft::platform::open::{DroppedFile, FileIntake};
 use craft::ui::shell::ScreenMode;
-use std::sync::Arc;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 mod perf;
 
@@ -2816,6 +2817,7 @@ fn web_downloads_that_drop_content_leave_the_document_unsaved() {
         // explicit Saved receipt confirms only the copy, not a full save of the document.
         for (hosted, answer) in [
             (false, Picked::Downloaded(name.into())),
+            (false, Picked::Saved { path: name.into(), file_type: None }),
             (true, Picked::Downloaded(name.into())),
             (true, Picked::Saved { path: name.into(), file_type: None }),
         ] {
@@ -2892,39 +2894,158 @@ fn host_open(a: &mut WordApp, name: &str) {
     assert!(a.session.dirty);
 }
 
+struct HostedPost {
+    ticket: PickId,
+    name: String,
+    save_as: bool,
+    bytes: Vec<u8>,
+}
+
+/// Keeps each posted payload, even when two posts use the same name. The receipt models
+/// successful delivery to the parent, not a separate acknowledgment from its storage.
+struct HostedPosts {
+    files: ScriptedFiles,
+    posts: Mutex<Vec<HostedPost>>,
+    hold_answers: bool,
+}
+
+impl HostedPosts {
+    fn app(hold_answers: bool) -> (WordApp, Arc<Self>) {
+        let page = Arc::new(Self { files: ScriptedFiles::held().in_browser(), posts: Mutex::new(Vec::new()), hold_answers });
+        let host = craft::host::Host::builder(crate::APP).files(page.clone()).build();
+        let mut a = WordApp::new(Session::new(wordcraft_doc::Document::new()), Services::default()).with_host(Arc::new(host));
+        a.services.parent_page_saves = true;
+        (a, page)
+    }
+
+    fn answer(&self, ticket: PickId, expected_name: &str) {
+        let posts = self.posts.lock().unwrap();
+        let post = posts.iter().find(|post| post.ticket == ticket).expect("a posted save for this ticket");
+        assert_eq!(post.name, expected_name, "the receipt names the posted file");
+        // Match HostedFiles::save: Save As adopts the new name; a post to the current file does not.
+        let answer = if post.save_as {
+            Picked::Saved { path: Path::new(&post.name).to_owned(), file_type: None }
+        } else {
+            Picked::Downloaded(post.name.clone())
+        };
+        assert!(self.files.answer_to(ticket, answer));
+    }
+}
+
+impl Files for HostedPosts {
+    fn pick(&self, request: PickRequest) -> PickId {
+        self.files.pick(request)
+    }
+
+    fn take_answer(&self, id: PickId) -> Option<Picked> {
+        self.files.take_answer(id)
+    }
+
+    fn forget(&self, id: PickId) {
+        self.files.forget(id);
+    }
+
+    fn pending_pick(&self) -> Option<PendingPick> {
+        self.files.pending_pick()
+    }
+
+    fn read(&self, path: &Path) -> Result<Vec<u8>, FileError> {
+        self.files.read(path)
+    }
+
+    fn write(&self, path: &Path, bytes: &[u8], intent: WriteIntent) -> Result<bool, FileError> {
+        self.files.write(path, bytes, intent)
+    }
+
+    fn last_folder(&self, purpose: &str) -> Option<std::path::PathBuf> {
+        self.files.last_folder(purpose)
+    }
+
+    fn save(&self, request: PickRequest, bytes: Vec<u8>) -> PickId {
+        let name = request.file_name.clone().expect("the save post has a filename");
+        let save_as = request.save_as;
+        let ticket = self.files.pick(request);
+        self.posts.lock().unwrap().push(HostedPost { ticket, name: name.clone(), save_as, bytes });
+        if !self.hold_answers {
+            self.answer(ticket, &name);
+        }
+        ticket
+    }
+
+    fn can_pick(&self) -> bool {
+        false
+    }
+
+    fn browser_saves(&self) -> bool {
+        true
+    }
+}
+
 /// Save hands the opened file back under its own name and format; Save As says so and
 /// becomes the file the next Save writes.
 #[test]
 fn host_saves_go_back_to_the_opened_file() {
-    let files = Arc::new(ScriptedFiles::held().in_browser());
-    let mut a = app_with_files(files.clone());
-    a.services.parent_page_saves = true;
-    let got = HostSaves(files);
+    let (mut a, page) = HostedPosts::app(true);
     let confirm = |a: &mut WordApp, r: Value| {
         let ticket = PickId(r["pendingSave"].as_u64().expect("host Save has a pending receipt"));
-        let path = r["name"].as_str().expect("host Save has a destination").into();
-        assert_eq!(got.0.open(), 1);
+        let name = r["name"].as_str().expect("host Save has a destination");
+        assert_eq!(page.files.open(), 1);
         assert!(a.session.dirty && a.document_unsaved(), "before the host confirms: {r}");
-        assert!(got.0.answer_to(ticket, Picked::Saved { path, file_type: None }));
+        page.answer(ticket, name);
         a.settle_saves();
         assert!(!a.session.dirty && !a.document_unsaved(), "after the host confirms: {r}");
     };
     host_open(&mut a, "report.odt");
+    let first = body_text(&a);
     let r = a.execute("file.save", json!({})).unwrap();
     confirm(&mut a, r);
     a.run("text.insert", json!({"text": "More "})).unwrap();
+    let second = body_text(&a);
     let r = a.execute("file.saveAs", json!({"path": "report copy.docx"})).unwrap();
-    assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("report.odt")), "Save As has not been confirmed yet");
+    assert_eq!(a.session.path.as_deref(), Some(Path::new("report.odt")), "Save As has not been confirmed yet");
     // The page answers after the hand-over (S-L159): the answer makes the copy the file the next Save writes.
     confirm(&mut a, r);
-    assert_eq!(a.session.path.as_deref(), Some(std::path::Path::new("report copy.docx")), "confirmed Save As adopts the new file");
+    assert_eq!(a.session.path.as_deref(), Some(Path::new("report copy.docx")), "confirmed Save As adopts the new file");
     a.run("text.insert", json!({"text": "Again "})).unwrap();
+    let third = body_text(&a);
     let r = a.execute("file.save", json!({})).unwrap();
     confirm(&mut a, r);
-    let got = got.borrow();
-    let calls: Vec<(&str, bool)> = got.iter().map(|(n, s, _)| (n.as_str(), *s)).collect();
+    let posts = page.posts.lock().unwrap();
+    let calls: Vec<(&str, bool)> = posts.iter().map(|post| (post.name.as_str(), post.save_as)).collect();
     assert_eq!(calls, [("report.odt", false), ("report copy.docx", true), ("report copy.docx", false)]);
-    assert!(got.iter().all(|(_, _, len)| *len > 0));
+    assert!(posts.iter().all(|post| !post.bytes.is_empty()));
+    for (post, text) in posts.iter().zip([first, second, third]) {
+        let back = wordcraft_engine::io::open_bytes(&post.name, &post.bytes).unwrap();
+        assert_eq!(back.plain_text(wordcraft_doc::StoryRef::Body), text, "posted bytes for {} ({:?})", post.name, post.ticket);
+    }
+}
+
+#[test]
+// fault of the original, repaired in the saving round; then remove should_panic
+#[should_panic(expected = "hosted Save As burst must keep X untouched and save the later edit in Y or leave Y unsaved")]
+fn known_fault_hosted_save_as_burst_uses_the_old_destination() {
+    let (mut a, page) = HostedPosts::app(false);
+    let original = wordcraft_engine::io::save_bytes_with("X.odt", &typed().session.doc, None, &Default::default()).unwrap();
+    a.execute("file.open", json!({"path": "X.odt", "data": wordcraft_engine::cmd::insert::base64_encode(&original)})).unwrap();
+    let before = body_text(&a);
+    a.execute("file.saveAs", json!({"path": "Y.docx"})).unwrap();
+    a.run("text.insert", json!({"text": "A later edit. "})).unwrap();
+    let edited = body_text(&a);
+    assert_ne!(edited, before, "the burst includes an edit after Save As");
+    a.execute("file.save", json!({})).unwrap();
+    // As on one hosted frame, deliver the posts before settling the app's receipts.
+    a.settle_saves();
+
+    let posts = page.posts.lock().unwrap();
+    let latest = |name: &str| posts.iter().rev().find(|post| post.name == name).map(|post| post.bytes.as_slice());
+    let x = latest("X.odt").unwrap_or(&original);
+    let y = wordcraft_engine::io::open_bytes("Y.docx", latest("Y.docx").expect("Save As posted Y")).unwrap();
+    let y_has_edit = y.plain_text(wordcraft_doc::StoryRef::Body) == edited;
+    let y_unsaved = a.session.path.as_deref() == Some(Path::new("Y.docx")) && a.document_unsaved();
+    assert!(
+        x == original.as_slice() && (y_has_edit || y_unsaved),
+        "hosted Save As burst must keep X untouched and save the later edit in Y or leave Y unsaved"
+    );
 }
 
 /// Save of a file in a format that doesn't keep everything never goes back over the opened
